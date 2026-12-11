@@ -17,6 +17,8 @@ internal fun reconcile(work: MutableList<Work>) {
         .sortedWith(compareBy({ it.value.t.occurredAt }, { it.value.t.id }))
         .groupBy { it.value.t.accountId }
 
+    // Fee rows hang off their parent; worked out once, not at every checkpoint.
+    val children = work.filter { it.p == null }.groupBy { it.t.parentTxnId }
     for ((_, entries) in mains) {
         var prev: Long? = null
         val pending = ArrayList<IndexedValue<Work>>()
@@ -26,7 +28,7 @@ internal fun reconcile(work: MutableList<Work>) {
             // Banks send a batch of SMS that all show the balance after the whole batch (StanChart 1.96 + 13.04 → 102.79).
             val next = entries.getOrNull(k + 1)?.value?.t
             if (next != null && next.balanceAfter == bal && next.occurredAt - e.value.t.occurredAt <= 2 * MINUTE) continue
-            if (prev != null) settle(work, pending, bal - prev)
+            if (prev != null) settle(work, children, pending, bal - prev)
             prev = bal
             pending.clear()
         }
@@ -56,8 +58,7 @@ internal fun flagFakes(work: MutableList<Work>) {
     }
 }
 
-private fun settle(work: MutableList<Work>, pending: List<IndexedValue<Work>>, change: Long) {
-    val children = work.filter { it.p == null }.groupBy { it.t.parentTxnId }
+private fun settle(work: MutableList<Work>, children: Map<String?, List<Work>>, pending: List<IndexedValue<Work>>, change: Long) {
     fun Work.total() = effect() + (children[t.id]?.sumOf { it.effect() } ?: 0)
     val usd = pending.filter { it.value.t.originalCurrency == "USD" }.singleOrNull()
     val drop = -(change - pending.filter { it != usd }.sumOf { it.value.total() })

@@ -45,15 +45,24 @@ internal fun linkTransfers(work: MutableList<Work>, edits: Map<String, TxnEdit>)
 
     val outs = work.indices.filter { work[it].isOutCandidate() && work[it].t.id !in unlinked && work[it].t.id !in linked }
     val ins = work.indices.filter { work[it].isInCandidate() && work[it].t.id !in unlinked && work[it].t.id !in linked }
-    val pairs = outs.flatMap { d -> ins.map { c -> d to c } }.filter { (d, c) ->
-        val a = work[d].t; val b = work[c].t
-        a.accountId != b.accountId && abs(a.amount - b.amount) <= MAX_GAP && abs(a.occurredAt - b.occurredAt) <= WINDOW
-    }.sortedWith(compareBy(
+    // Only credits inside each send's ±48 h window are looked at, so years of SMS stay linear.
+    val insByTime = ins.sortedBy { work[it].t.occurredAt }
+    val inTimes = LongArray(insByTime.size) { work[insByTime[it]].t.occurredAt }
+    val pairs = ArrayList<Pair<Int, Int>>()
+    for (d in outs) {
+        val a = work[d].t
+        var k = firstAtOrAfter(inTimes, a.occurredAt - WINDOW)
+        while (k < inTimes.size && inTimes[k] <= a.occurredAt + WINDOW) {
+            val c = insByTime[k++]
+            val b = work[c].t
+            if (a.accountId != b.accountId && abs(a.amount - b.amount) <= MAX_GAP) pairs += d to c
+        }
+    }
+    pairs.sortWith(compareBy(
         { (d, c) -> abs(work[d].t.occurredAt - work[c].t.occurredAt) },
         { (d, c) -> abs(work[d].t.amount - work[c].t.amount) },
         { (d, _) -> work[d].t.id }, { (_, c) -> work[c].t.id },
     ))
-    // ponytail: O(outs × ins) pairing; a few hundred transfers a year keeps this in microseconds. Sort by time and window it if that grows.
     for ((d, c) in pairs) if (work[d].t.id !in linked && work[c].t.id !in linked) link(d, c)
 
     for (i in outs) {
@@ -75,20 +84,35 @@ internal fun markReversals(work: MutableList<Work>, edits: Map<String, TxnEdit>)
     val unlinked = edits.values.filter { it.unlinked }.map { it.txnId }.toSet()
     val used = HashSet<Int>()
     val debits = work.indices.filter { work[it].p != null && work[it].debit && work[it].t.id !in unlinked }.sortedBy { work[it].t.occurredAt }
+    // Money you add (card bill paid, wallet topped up) is never the bank taking a payment back.
+    val credits = work.indices.filter { i ->
+        val b = work[i]
+        b.p != null && !b.debit && b.p.channel !in NOT_REFUNDS && !(b.bank.kind == AccountKind.WALLET && b.p.channel == Channel.DEPOSIT) && b.t.id !in unlinked
+    }.sortedBy { work[it].t.occurredAt }.groupBy { work[it].t.accountId }
+    val times = credits.mapValues { (_, l) -> LongArray(l.size) { work[l[it]].t.occurredAt } }
+    val children = work.indices.filter { work[it].t.parentTxnId != null }.groupBy { work[it].t.parentTxnId }
     for (d in debits) {
         val a = work[d].t
         val refunds = setOf(a.amount, a.amount + (work[d].p?.fee ?: 0)) // City's refund returns the fee too
-        val c = work.indices.filter { i ->
-            val b = work[i]
-            // Money you add (card bill paid, wallet topped up) is never the bank taking a payment back.
-            i !in used && b.p != null && !b.debit && b.p.channel !in NOT_REFUNDS && !(b.bank.kind == AccountKind.WALLET && b.p.channel == Channel.DEPOSIT) &&
-                b.t.id !in unlinked &&
-                b.t.accountId == a.accountId && b.t.amount in refunds &&
-                b.t.occurredAt >= a.occurredAt && b.t.occurredAt - a.occurredAt <= 30 * MINUTE
-        }.minByOrNull { work[it].t.occurredAt } ?: continue
+        val list = credits[a.accountId] ?: continue
+        val ts = times.getValue(a.accountId)
+        var k = firstAtOrAfter(ts, a.occurredAt)
+        var c = -1
+        while (k < ts.size && ts[k] - a.occurredAt <= 30 * MINUTE) {
+            val i = list[k++]
+            if (i !in used && work[i].t.amount in refunds) { c = i; break }
+        }
+        if (c < 0) continue
         used += d; used += c
         work[d] = work[d].copy(t = a.copy(reversed = true))
         work[c] = work[c].copy(t = work[c].t.copy(reversed = true))
-        for (i in work.indices) if (work[i].t.parentTxnId == a.id) work[i] = work[i].copy(t = work[i].t.copy(reversed = true))
+        children[a.id]?.forEach { i -> work[i] = work[i].copy(t = work[i].t.copy(reversed = true)) }
     }
+}
+
+/** Index of the first time >= [t] in a sorted array. */
+internal fun firstAtOrAfter(sorted: LongArray, t: Long): Int {
+    var lo = 0; var hi = sorted.size
+    while (lo < hi) { val mid = (lo + hi) ushr 1; if (sorted[mid] < t) lo = mid + 1 else hi = mid }
+    return lo
 }
