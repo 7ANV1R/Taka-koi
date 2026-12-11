@@ -1,0 +1,94 @@
+package com.takakoi.app.data
+
+import android.content.SharedPreferences
+import com.takakoi.app.core.LedgerAccount
+import com.takakoi.app.core.LedgerTxn
+import com.takakoi.app.core.RawSms
+import com.takakoi.app.core.TxnEdit
+import com.takakoi.app.ledger.buildLedger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+class Repository(private val db: AppDatabase, private val sms: SmsSource, private val prefs: SharedPreferences) {
+    private val dao = db.dao()
+    private val lock = Mutex()
+    private val _usdRate = MutableStateFlow(prefs.getLong(KEY_USD, 13000))
+    val usdRate = _usdRate.asStateFlow()
+
+    fun accounts() = dao.accounts()
+    fun txns(from: Long, to: Long, accountId: String? = null, categoryId: String? = null) = dao.txns(from, to, accountId, categoryId)
+    fun txn(id: String) = dao.txn(id)
+    fun categories() = dao.categories()
+    suspend fun edit(id: String) = dao.editNow(id)?.e
+    suspend fun linkCandidates(t: LedgerTxn) = dao.linkCandidates(t.occurredAt - WEEK, t.occurredAt + WEEK, t.accountId).map { it.t }
+        .filter { it.outflow != t.outflow }
+
+    /** Reads new bank SMS from the inbox and rebuilds the ledger. Returns how many new SMS were stored. */
+    suspend fun sync(): Int = lock.withLock {
+        withContext(Dispatchers.IO) {
+            seedCategories()
+            val since = dao.lastSmsDate() ?: 0
+            val added = dao.insertRaw(sms.readSince(since).map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
+            if (added > 0 || dao.accountsNow().isEmpty()) rebuild()
+            added
+        }
+    }
+
+    /** Debug import and tests: store SMS that did not come from the inbox. */
+    suspend fun importRaw(raws: List<RawSms>): Int = lock.withLock {
+        withContext(Dispatchers.IO) {
+            seedCategories()
+            val added = dao.insertRaw(raws.map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
+            rebuild(); added
+        }
+    }
+
+    suspend fun saveEdit(e: TxnEdit) = lock.withLock {
+        withContext(Dispatchers.IO) { dao.upsertEdit(TxnEditEntity(e, now())); rebuild() }
+    }
+
+    suspend fun setUsdRate(poisha: Long) = lock.withLock {
+        withContext(Dispatchers.IO) { prefs.edit().putLong(KEY_USD, poisha).apply(); _usdRate.value = poisha; rebuild() }
+    }
+
+    suspend fun addCategory(name: String, income: Boolean) = withContext(Dispatchers.IO) {
+        dao.upsertCategories(listOf(CategoryEntity("c_" + java.util.UUID.randomUUID(), name.trim(), income, false, 100, now())))
+    }
+
+    suspend fun renameCategory(id: String, name: String) = withContext(Dispatchers.IO) { dao.renameCategory(id, name.trim(), now()) }
+
+    private suspend fun rebuild() {
+        val raws = dao.allRaw().map { RawSms(it.key, it.sender, it.date, it.body) }
+        val edits = dao.edits().associate { it.e.txnId to it.e }
+        val ledger = buildLedger(raws, edits, _usdRate.value)
+        val t = now()
+        val acc = diff(dao.accountsNow().map { it.a }, ledger.accounts, LedgerAccount::id)
+        val txn = diff(dao.txnsNow().map { it.t }, ledger.txns, LedgerTxn::id)
+        dao.applyLedger(Diff(acc.upserts.map { AccountEntity(it, t) }, acc.deletes), Diff(txn.upserts.map { TxnEntity(it, t) }, txn.deletes))
+    }
+
+    private suspend fun seedCategories() {
+        if (dao.categoryCount() > 0) return
+        val t = now()
+        dao.upsertCategories(DEFAULT_CATEGORIES.mapIndexed { i, (id, name, income) -> CategoryEntity(id, name, income, true, i, t) })
+    }
+
+    private fun now() = System.currentTimeMillis()
+
+    companion object {
+        private const val KEY_USD = "usd_rate_poisha"
+        private const val WEEK = 7 * 24 * 3_600_000L
+        val DEFAULT_CATEGORIES = listOf(
+            Triple("food", "Food & Dining", false), Triple("groceries", "Groceries", false), Triple("transport", "Transport", false),
+            Triple("mobile", "Mobile & Internet", false), Triple("bills", "Bills & Utilities", false), Triple("shopping", "Shopping", false),
+            Triple("health", "Health", false), Triple("subscriptions", "Subscriptions", false), Triple("cash", "Cash Withdrawal", false),
+            Triple("loan", "Loan EMI", false), Triple("fee", "Bank Fee", false), Triple("send", "Send Money", false), Triple("other", "Other", false),
+            Triple("salary", "Salary", true), Triple("received", "Received Money", true), Triple("refund", "Refund & Cashback", true),
+            Triple("savings", "Savings Return", true), Triple("other_income", "Other Income", true),
+        )
+    }
+}
