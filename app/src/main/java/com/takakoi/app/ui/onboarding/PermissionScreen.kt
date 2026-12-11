@@ -1,5 +1,6 @@
 package com.takakoi.app.ui.onboarding
 
+import com.takakoi.app.ui.Lu
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -51,7 +50,7 @@ fun PermissionScreen(onGranted: () -> Unit) {
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(112.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Sms, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Icon(Lu.Message, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
         Spacer(Modifier.height(32.dp))
         Text("Taka Koi reads your bank SMS", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)

@@ -2,6 +2,7 @@
 
 package com.takakoi.app.ui.insights
 
+import com.takakoi.app.ui.Lu
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -22,10 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SouthEast
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,7 +60,7 @@ import androidx.navigation.NavHostController
 import com.takakoi.app.core.AccountKind
 import com.takakoi.app.core.LedgerTxn
 import com.takakoi.app.core.formatTaka
-import com.takakoi.app.ui.AppNavBar
+import com.takakoi.app.ui.barPadding
 import com.takakoi.app.ui.BigMoney
 import com.takakoi.app.ui.CategoryIcon
 import com.takakoi.app.ui.MonthSwitcher
@@ -117,23 +114,22 @@ fun InsightsScreen(nav: NavHostController) {
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("Insights") },
-                actions = { IconButton(onClick = { nav.navigate(SettingsRoute) }) { Icon(Icons.Rounded.Settings, "Settings") } },
+                actions = { IconButton(onClick = { nav.navigate(SettingsRoute) }) { Icon(Lu.Settings, "Settings") } },
                 scrollBehavior = scroll,
             )
         },
-        bottomBar = { AppNavBar(nav) },
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()), contentPadding = PaddingValues(bottom = barPadding())) {
             item(key = "month") { MonthSwitcher(month, { month = it }) }
             item(key = "hero") { Hero(month, spent, prevSpent) }
             item(key = "trend") {
-                SectionTitle("Last $MONTHS months")
+                SectionTitle("Spending, last $MONTHS months")
                 ChartCard {
                     MonthBars((0 until MONTHS).map { first.plusMonths(it.toLong()) }.map { it to totals(byMonth[it].orEmpty()).expense }, month) { month = it }
                 }
             }
             if (spend.isNotEmpty()) {
-                item(key = "split-title") { SectionTitle("By category") }
+                item(key = "split-title") { SectionTitle("Where it went") }
                 item(key = "split") { ChartCard { SplitBar(perCat.map { it.key to it.value }, catName) } }
                 itemsIndexed(perCat, key = { _, e -> "c-" + e.key }) { i, e ->
                     CategoryMeter(e.key, catName[e.key] ?: "Uncategorised", e.value, spent, perCat.first().value, i, perCat.size) {
@@ -141,12 +137,12 @@ fun InsightsScreen(nav: NavHostController) {
                     }
                 }
                 item(key = "source") {
-                    SectionTitle("Bank or card")
+                    SectionTitle("Paid from")
                     val onCard = spend.filter { it.accountId in cardIds }.sumOf { it.amount }
                     ChartCard { SourceSplit(spent - onCard, onCard) }
                 }
                 item(key = "daily") {
-                    SectionTitle("Day by day")
+                    SectionTitle("Spending per day")
                     ChartCard { DailyBars(month, spend) }
                 }
             } else item(key = "none") {
@@ -173,7 +169,7 @@ private fun Hero(month: YearMonth, spent: Long, prev: Long) {
                 val prevName = if (month == YearMonth.now()) "1–${minOf(days, prev.lengthOfMonth())} ${prev.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}"
                     else prev.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
                 Row(Modifier.background(c.surface.copy(alpha = 0.55f), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (pct > 0) Icons.Rounded.NorthEast else Icons.Rounded.SouthEast, null, Modifier.size(18.dp), tint = c.onSurface)
+                    Icon(if (pct > 0) Lu.Up else Lu.Down, null, Modifier.size(18.dp), tint = c.onSurface)
                     Spacer(Modifier.width(6.dp))
                     Text(if (pct == 0) "Same as $prevName" else "${abs(pct)}% ${if (pct > 0) "more" else "less"} than $prevName",
                         style = MaterialTheme.typography.labelLargeEmphasized, color = c.onSurface)
@@ -194,6 +190,9 @@ private fun ChartCard(content: @Composable () -> Unit) = Card(
 private fun MonthBars(data: List<Pair<YearMonth, Long>>, selected: YearMonth, onPick: (YearMonth) -> Unit) {
     val max = (data.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
     val bar = MaterialTheme.colorScheme.primary
+    val grow = remember(data) { androidx.compose.animation.core.Animatable(0f) }
+    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    androidx.compose.runtime.LaunchedEffect(data) { grow.animateTo(1f, spec) }
     val sel = data.firstOrNull { it.first == selected }
     Text(sel?.let { "${it.first.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}: ${formatTaka(it.second)}" } ?: "",
         style = MaterialTheme.typography.labelLargeEmphasized.merge(tabular))
@@ -206,7 +205,7 @@ private fun MonthBars(data: List<Pair<YearMonth, Long>>, selected: YearMonth, on
         val slot = size.width / data.size
         val w = slot * 0.56f
         data.forEachIndexed { i, (m, v) ->
-            val h = if (v == 0L) 4.dp.toPx() else (v.toFloat() / max) * size.height
+            val h = if (v == 0L) 4.dp.toPx() else (v.toFloat() / max) * size.height * grow.value
             drawRoundRect(
                 if (m == selected) bar else bar.copy(alpha = 0.32f), Offset(i * slot + (slot - w) / 2, size.height - h), Size(w, h),
                 CornerRadius(12.dp.toPx()),
@@ -258,7 +257,8 @@ private fun CategoryMeter(id: String?, name: String, amount: Long, total: Long, 
         leadingContent = { CategoryIcon(id) },
         supportingContent = {
             Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
-                Box(Modifier.fillMaxWidth(amount.toFloat() / max).fillMaxHeight().background(color, CircleShape))
+                val f by androidx.compose.animation.core.animateFloatAsState(amount.toFloat() / max, MaterialTheme.motionScheme.slowSpatialSpec(), label = "meter")
+                Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(color, CircleShape))
             }
         },
         trailingContent = {
@@ -306,14 +306,17 @@ private fun DailyBars(month: YearMonth, spend: List<LedgerTxn>) {
     val max = (perDay.maxOrNull() ?: 0).coerceAtLeast(1)
     val top = perDay.indices.maxByOrNull { perDay[it] } ?: 0
     val bar = MaterialTheme.colorScheme.tertiary
-    Text("Biggest day: ${month.atDay(top + 1).dayOfMonth} ${month.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} · ${formatTaka(perDay[top])}",
+    val grow = remember(month, perDay.sum()) { androidx.compose.animation.core.Animatable(0f) }
+    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    androidx.compose.runtime.LaunchedEffect(month, perDay.sum()) { grow.animateTo(1f, spec) }
+    Text("Most on ${month.atDay(top + 1).dayOfMonth} ${month.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} · ${formatTaka(perDay[top])}",
         style = MaterialTheme.typography.labelLargeEmphasized.merge(tabular))
     Spacer(Modifier.height(12.dp))
     Canvas(Modifier.fillMaxWidth().height(96.dp).semantics { contentDescription = "Daily spending, biggest on day ${top + 1}" }) {
         val slot = size.width / perDay.size
         val w = (slot - 2.dp.toPx()).coerceAtLeast(1f)
         perDay.forEachIndexed { i, v ->
-            val h = if (v == 0L) 2.dp.toPx() else (v.toFloat() / max) * size.height
+            val h = if (v == 0L) 2.dp.toPx() else (v.toFloat() / max) * size.height * grow.value
             drawRoundRect(if (i == top) bar else bar.copy(alpha = 0.45f), Offset(i * slot, size.height - h), Size(w, h), CornerRadius(4.dp.toPx()))
         }
     }

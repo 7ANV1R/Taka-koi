@@ -2,6 +2,7 @@
 
 package com.takakoi.app.ui.txns
 
+import com.takakoi.app.ui.Lu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
@@ -49,7 +47,7 @@ import androidx.navigation.NavHostController
 import com.takakoi.app.core.LedgerTxn
 import com.takakoi.app.core.TxnKind
 import com.takakoi.app.core.formatTaka
-import com.takakoi.app.ui.AppNavBar
+import com.takakoi.app.ui.barPadding
 import com.takakoi.app.ui.CategoryIcon
 import com.takakoi.app.ui.ConnectedChoice
 import com.takakoi.app.ui.EditRoute
@@ -100,18 +98,17 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("Activity") }, subtitle = { Text("${rows.size} entries") },
+                title = { Text("Activity") }, subtitle = { Text(if (rows.size == 1) "1 transaction" else "${rows.size} transactions") },
                 actions = {
                     IconButton(onClick = { filters = true }) {
-                        BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) { Icon(Icons.Rounded.FilterList, "Filter") }
+                        BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) { Icon(Lu.Filter, "Filter") }
                     }
                 },
                 scrollBehavior = scroll,
             )
         },
-        bottomBar = { AppNavBar(nav) },
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = listPadding) {
+        LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = barPadding())) {
             item(key = "month") { MonthSwitcher(month, { month = it }) }
             item(key = "show") {
                 Spacer(Modifier.height(12.dp))
@@ -120,14 +117,14 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
             if (active > 0) item(key = "active") {
                 Row(Modifier.padding(horizontal = screenPad).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     accountId?.let { id -> InputChip(selected = true, onClick = { accountId = null }, label = { Text(accName[id] ?: id) },
-                        trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.size(18.dp)) }) }
+                        trailingIcon = { Icon(Lu.Close, "Remove", Modifier.size(18.dp)) }) }
                     categoryId?.let { id -> InputChip(selected = true, onClick = { categoryId = null }, label = { Text(catName[id] ?: id) },
-                        leadingIcon = { CategoryIcon(id, 24.dp) }, trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.size(18.dp)) }) }
+                        leadingIcon = { CategoryIcon(id, 24.dp) }, trailingIcon = { Icon(Lu.Close, "Remove", Modifier.size(18.dp)) }) }
                 }
             }
-            item(key = "totals") { Totals(t.expense, t.income) }
+            if (show != Show.TRANSFERS) item(key = "totals") { Totals(t.expense, t.income) }
             if (rows.isEmpty()) item(key = "empty") {
-                Text("Nothing here for ${month.label()}.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No transactions in ${month.label()}.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             dayGroupedTxns(rows, { catName[it] }, { accName[it] }) { nav.navigate(EditRoute(it.id)) }
         }
@@ -157,8 +154,8 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
 @Composable
 private fun Totals(out: Long, income: Long) {
     Row(Modifier.fillMaxWidth().padding(horizontal = screenPad).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Stat(Modifier.weight(1f), "Out", "−" + formatTaka(out), AppTheme.money.expense)
-        Stat(Modifier.weight(1f), "In", "+" + formatTaka(income), AppTheme.money.income)
+        Stat(Modifier.weight(1f), "Spent", "−" + formatTaka(out), AppTheme.money.expense)
+        Stat(Modifier.weight(1f), "Income", "+" + formatTaka(income), AppTheme.money.income)
     }
 }
 

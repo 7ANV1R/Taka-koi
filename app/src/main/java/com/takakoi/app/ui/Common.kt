@@ -8,32 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.CompareArrows
-import androidx.compose.material.icons.automirrored.rounded.Label
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Commute
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.LocalAtm
-import androidx.compose.material.icons.rounded.LocalGroceryStore
-import androidx.compose.material.icons.rounded.MedicalServices
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.Percent
-import androidx.compose.material.icons.rounded.Redeem
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Subscriptions
-import androidx.compose.material.icons.rounded.Work
-import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -44,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,35 +74,6 @@ fun dayKey(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
 
 val tabular = TextStyle(fontFeatureSettings = "tnum")
 
-fun categoryIcon(id: String?): ImageVector = when (id) {
-    "food" -> Icons.Rounded.Restaurant
-    "groceries" -> Icons.Rounded.LocalGroceryStore
-    "transport" -> Icons.Rounded.Commute
-    "mobile" -> Icons.Rounded.Smartphone
-    "bills" -> Icons.Rounded.Bolt
-    "shopping" -> Icons.Rounded.ShoppingBag
-    "health" -> Icons.Rounded.MedicalServices
-    "subscriptions" -> Icons.Rounded.Subscriptions
-    "cash" -> Icons.Rounded.LocalAtm
-    "loan" -> Icons.Rounded.Payments
-    "fee" -> Icons.Rounded.Percent
-    "send" -> Icons.Rounded.Send
-    "salary" -> Icons.Rounded.Work
-    "received" -> Icons.Rounded.CallReceived
-    "refund" -> Icons.Rounded.Redeem
-    "savings" -> Icons.Rounded.Savings
-    "other", "other_income" -> Icons.AutoMirrored.Rounded.ReceiptLong
-    null -> Icons.Rounded.HelpOutline
-    else -> Icons.AutoMirrored.Rounded.Label
-}
-
-fun accountIcon(kind: AccountKind): ImageVector = when (kind) {
-    AccountKind.BANK -> Icons.Rounded.AccountBalance
-    AccountKind.CREDIT_CARD -> Icons.Rounded.CreditCard
-    AccountKind.WALLET -> Icons.Rounded.AccountBalanceWallet
-}
-
-
 /** Signed, coloured amount. Sign and icon carry the meaning, colour only supports it. */
 @Composable
 fun Amount(t: LedgerTxn, style: TextStyle = MaterialTheme.typography.titleMedium) {
@@ -160,9 +104,9 @@ fun Badge(text: String, color: Color = MaterialTheme.colorScheme.surfaceContaine
 fun TxnBadges(t: LedgerTxn) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     if (t.kind == TxnKind.FEE) Badge("Fee")
     if (t.estimated) Badge("Estimated")
-    if (t.reversed) Badge("Reversed")
-    if (t.kind == TxnKind.UNMATCHED) Badge("Unmatched")
-    if (t.excluded && t.kind != TxnKind.UNMATCHED) Badge("Not counted")
+    if (t.reversed) Badge("Refunded")
+    if (t.kind == TxnKind.UNMATCHED) Badge("No SMS")
+    if (t.excluded && t.kind != TxnKind.UNMATCHED) Badge("Not in totals")
     if (t.originalCurrency != null) Badge("${t.originalCurrency} ${formatTaka(t.originalAmount ?: 0).removePrefix("৳")}")
 }
 

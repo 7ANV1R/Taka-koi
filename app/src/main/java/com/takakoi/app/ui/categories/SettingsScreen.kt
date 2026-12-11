@@ -1,5 +1,6 @@
 package com.takakoi.app.ui.categories
 
+import com.takakoi.app.ui.Lu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,8 +22,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -72,11 +69,11 @@ fun SettingsScreen(nav: NavHostController) {
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Lu.Back, "Back") } },
                 scrollBehavior = scroll,
             )
         },
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("Category") }) },
+        floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Lu.Plus, null) }, text = { Text("Category") }) },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 112.dp)) {
             listOf(false to "Spending categories", true to "Income categories").forEach { (income, label) ->
@@ -89,11 +86,11 @@ fun SettingsScreen(nav: NavHostController) {
                         shapes = ListItemDefaults.segmentedShapes(i, group.size), colors = com.takakoi.app.ui.segColors(),
                         leadingContent = { CategoryIcon(c.id) },
                         supportingContent = if (c.isDefault) null else ({ Text("Your category") }),
-                        trailingContent = { Icon(Icons.Rounded.Edit, "Rename", tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        trailingContent = { Icon(Lu.Edit, "Rename", tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     ) { Text(c.name, style = MaterialTheme.typography.titleMediumEmphasized) }
                 }
             }
-            item(key = "you-title") { SectionTitle("You") }
+            item(key = "you-title") { SectionTitle("Your own accounts") }
             item(key = "you") { OwnerCard() }
             item(key = "usd-title") { SectionTitle("Currency") }
             item(key = "usd") { UsdRate() }

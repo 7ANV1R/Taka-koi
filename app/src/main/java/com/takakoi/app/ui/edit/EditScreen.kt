@@ -2,6 +2,7 @@
 
 package com.takakoi.app.ui.edit
 
+import com.takakoi.app.ui.Lu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,12 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.CompareArrows
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -91,8 +86,8 @@ fun EditScreen(id: String, nav: NavHostController) {
     suspend fun save(change: (TxnEdit) -> TxnEdit) = repo.saveEdit(change(repo.edit(id) ?: TxnEdit(id)))
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Entry") }, navigationIcon = {
-            IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+        TopAppBar(title = { Text("Transaction") }, navigationIcon = {
+            IconButton(onClick = { nav.popBackStack() }) { Icon(Lu.Back, "Back") }
         })
     }) { pad ->
         Column(
@@ -103,7 +98,7 @@ fun EditScreen(id: String, nav: NavHostController) {
             Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (transfer) ShapeIcon(Icons.AutoMirrored.Rounded.CompareArrows,
+                    if (transfer) ShapeIcon(Lu.Transfer,
                         MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, 88.dp, 40.dp)
                     else CategoryIcon(categoryId, 88.dp)
                     Spacer(Modifier.height(16.dp))
@@ -124,14 +119,14 @@ fun EditScreen(id: String, nav: NavHostController) {
                     shapes = ListItemDefaults.segmentedShapes(0, n), colors = com.takakoi.app.ui.segColors(),
                     leadingContent = { CategoryIcon(categoryId, 40.dp) },
                     overlineContent = { Text("Category") },
-                    trailingContent = { Icon(Icons.Rounded.ChevronRight, null) },
+                    trailingContent = { Icon(Lu.Next, null) },
                 ) { Text(categories.firstOrNull { it.id == categoryId }?.name ?: "None", style = MaterialTheme.typography.titleMediumEmphasized) }
                 ListItem(
                     checked = !excluded, onCheckedChange = { excluded = !it },
                     shapes = ListItemDefaults.segmentedShapes(n - 1, n), colors = com.takakoi.app.ui.segColors(),
                     supportingContent = { Text("Off for refunds and anything that isn't real spending.") },
                     trailingContent = { Switch(!excluded, null) },
-                ) { Text("Count in totals", style = MaterialTheme.typography.titleMediumEmphasized) }
+                ) { Text("Count in spending and income", style = MaterialTheme.typography.titleMediumEmphasized) }
             }
 
             Button(onClick = {
@@ -140,9 +135,9 @@ fun EditScreen(id: String, nav: NavHostController) {
 
             if (transfer) OutlinedButton(onClick = { scope.launch { save { it.copy(unlinked = true, linkWith = null) }; nav.popBackStack() } },
                 Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Rounded.LinkOff, null); Spacer(Modifier.padding(4.dp)); Text("Not a transfer: unlink")
+                Icon(Lu.Unlink, null); Spacer(Modifier.padding(4.dp)); Text("Not a move between my accounts")
             } else if (t.kind == TxnKind.EXPENSE || t.kind == TxnKind.INCOME) OutlinedButton(onClick = { linking = true }, Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Rounded.Link, null); Spacer(Modifier.padding(4.dp)); Text("Link as transfer to another account")
+                Icon(Lu.Link, null); Spacer(Modifier.padding(4.dp)); Text("Mark as move between my accounts")
             }
 
             t.smsBody?.let {
@@ -182,8 +177,8 @@ private fun LinkSheet(t: LedgerTxn, onDismiss: () -> Unit, onPick: (LedgerTxn) -
     var candidates by remember { mutableStateOf<List<LedgerTxn>>(emptyList()) }
     LaunchedEffect(t.id) { candidates = repo.linkCandidates(t) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text("Pick the other side", style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(horizontal = 24.dp))
-        Text("Entries within 7 days in your other accounts, money going the other way.", style = MaterialTheme.typography.bodyMedium,
+        Text("Which entry is the other side?", style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(horizontal = 24.dp))
+        Text("Entries in your other accounts within 7 days, money going the other way.", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp, 4.dp, 24.dp, 12.dp))
         LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             items(candidates.size) { i -> val c = candidates[i]; TxnRow(c, null, c.accountId.substringBefore(':'), i, candidates.size) { onPick(c) } }

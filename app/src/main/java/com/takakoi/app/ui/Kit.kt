@@ -13,10 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CompareArrows
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -88,7 +84,7 @@ fun TxnRow(t: LedgerTxn, categoryName: String?, accountName: String?, index: Int
         shapes = ListItemDefaults.segmentedShapes(index, count),
         colors = com.takakoi.app.ui.segColors(),
         leadingContent = {
-            if (transfer) ShapeIcon(Icons.AutoMirrored.Rounded.CompareArrows,
+            if (transfer) ShapeIcon(Lu.Transfer,
                 MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
             else CategoryIcon(t.categoryId)
         },
@@ -110,10 +106,10 @@ fun TxnRow(t: LedgerTxn, categoryName: String?, accountName: String?, index: Int
 fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth().padding(horizontal = screenPad), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { onChange(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month") }
+            FilledTonalIconButton(onClick = { onChange(month.minusMonths(1)) }) { Icon(Lu.Prev, "Previous month") }
             Text(month.label(), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             FilledTonalIconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < YearMonth.now()) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month")
+                Icon(Lu.Next, "Next month")
             }
         }
     }
