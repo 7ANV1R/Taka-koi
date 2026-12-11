@@ -5,6 +5,12 @@ package com.takakoi.app.ui
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -133,7 +139,10 @@ fun AppNav() {
     }
 }
 
-/** A floating pill: the selected tab grows into a labelled pill, the rest stay as icons. */
+/**
+ * A floating pill: the selected tab is a wide labelled pill, the rest are icons. Widths are fixed per state and every
+ * tab springs with the same spec, so what one tab gains the other loses on every frame: the bar never changes width.
+ */
 @Composable
 private fun FloatingNav(content: @Composable () -> Unit) {
     Surface(
@@ -144,22 +153,22 @@ private fun FloatingNav(content: @Composable () -> Unit) {
 
 @Composable
 private fun Tab(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val motion = MaterialTheme.motionScheme
     val c = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) c.primary else Color.Transparent, motion.defaultEffectsSpec(), label = "tab bg")
-    val fg by animateColorAsState(if (selected) c.onPrimary else c.onSurfaceVariant, motion.defaultEffectsSpec(), label = "tab fg")
+    // One spring drives width, colour and label together, so the pill fills as it grows instead of colouring first.
+    val p by animateFloatAsState(if (selected) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "tab")
+    val f = p.coerceIn(0f, 1f)
     Row(
-        Modifier.clip(CircleShape).background(bg)
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .animateContentSize(motion.fastSpatialSpec())
-            .padding(horizontal = if (selected) 20.dp else 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.width(lerp(56.dp, 124.dp, p)).height(52.dp).clip(CircleShape)
+            .background(lerp(Color.Transparent, c.primary, f))
+            .selectable(selected, role = Role.Tab, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
+        val fg = lerp(c.onSurfaceVariant, c.onPrimary, f)
         Icon(icon, if (selected) null else label, tint = fg, modifier = Modifier.size(22.dp))
-        AnimatedVisibility(selected, enter = expandHorizontally(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
-            exit = shrinkHorizontally(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
-            Row { Spacer(Modifier.size(8.dp)); Text(label, color = fg, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1) }
-        }
+        if (f > 0.4f) Text(
+            label, color = fg.copy(alpha = (f - 0.4f) / 0.6f), style = MaterialTheme.typography.labelLargeEmphasized,
+            maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 

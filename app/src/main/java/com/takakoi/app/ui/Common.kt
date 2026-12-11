@@ -79,7 +79,7 @@ val tabular = TextStyle(fontFeatureSettings = "tnum")
 fun Amount(t: LedgerTxn, style: TextStyle = MaterialTheme.typography.titleMedium) {
     val money = AppTheme.money
     val color = when {
-        t.reversed || t.kind == TxnKind.UNMATCHED -> MaterialTheme.colorScheme.onSurfaceVariant
+        t.reversed || t.kind == TxnKind.UNMATCHED || t.kind == TxnKind.FAKE -> MaterialTheme.colorScheme.onSurfaceVariant
         t.isTransfer -> money.transfer
         t.outflow -> money.expense
         else -> money.income
@@ -88,7 +88,7 @@ fun Amount(t: LedgerTxn, style: TextStyle = MaterialTheme.typography.titleMedium
     Text(
         sign + formatTaka(t.amount).removePrefix("-"),
         style = style.merge(tabular), color = color, fontWeight = FontWeight.SemiBold,
-        textDecoration = if (t.reversed) TextDecoration.LineThrough else null,
+        textDecoration = if (t.reversed || t.kind == TxnKind.FAKE) TextDecoration.LineThrough else null,
     )
 }
 
@@ -106,7 +106,8 @@ fun TxnBadges(t: LedgerTxn) = Row(horizontalArrangement = Arrangement.spacedBy(4
     if (t.estimated) Badge("Estimated")
     if (t.reversed) Badge("Refunded")
     if (t.kind == TxnKind.UNMATCHED) Badge("No SMS")
-    if (t.excluded && t.kind != TxnKind.UNMATCHED) Badge("Not in totals")
+    if (t.kind == TxnKind.FAKE) Badge("Looks fake: bank balance doesn't match", MaterialTheme.colorScheme.errorContainer)
+    if (t.excluded && t.kind != TxnKind.UNMATCHED && t.kind != TxnKind.FAKE) Badge("Not in totals")
     if (t.originalCurrency != null) Badge("${t.originalCurrency} ${formatTaka(t.originalAmount ?: 0).removePrefix("৳")}")
 }
 

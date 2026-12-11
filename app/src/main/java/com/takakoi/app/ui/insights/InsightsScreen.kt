@@ -2,6 +2,9 @@
 
 package com.takakoi.app.ui.insights
 
+import com.takakoi.app.ui.Seat
+import com.takakoi.app.ui.BarButton
+import com.takakoi.app.ui.BarGroup
 import com.takakoi.app.ui.Lu
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -114,7 +117,7 @@ fun InsightsScreen(nav: NavHostController) {
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("Insights") },
-                actions = { IconButton(onClick = { nav.navigate(SettingsRoute) }) { Icon(Lu.Settings, "Settings") } },
+                actions = { BarGroup { BarButton(Lu.Settings, "Settings", Seat.ALONE) { nav.navigate(SettingsRoute) } } },
                 scrollBehavior = scroll,
             )
         },

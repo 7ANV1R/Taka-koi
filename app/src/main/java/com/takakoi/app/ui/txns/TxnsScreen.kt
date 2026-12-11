@@ -2,6 +2,17 @@
 
 package com.takakoi.app.ui.txns
 
+import com.takakoi.app.ui.Seat
+import com.takakoi.app.ui.ExpandingSearch
+import com.takakoi.app.ui.BarButton
+import com.takakoi.app.ui.BarGroup
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import com.takakoi.app.ui.Lu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,8 +81,8 @@ private enum class Show { ALL, SPENT, INCOME, TRANSFERS }
 
 private fun LedgerTxn.shows(s: Show) = when (s) {
     Show.ALL -> true
-    Show.SPENT -> outflow && !isTransfer && (kind != TxnKind.UNMATCHED || isSpend)
-    Show.INCOME -> !outflow && !isTransfer && (kind != TxnKind.UNMATCHED || (countsInTotals && isIncome))
+    Show.SPENT -> kind != TxnKind.FAKE && outflow && !isTransfer && (kind != TxnKind.UNMATCHED || isSpend)
+    Show.INCOME -> kind != TxnKind.FAKE && !outflow && !isTransfer && (kind != TxnKind.UNMATCHED || (countsInTotals && isIncome))
     Show.TRANSFERS -> isTransfer
 }
 
@@ -83,14 +94,22 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
     var categoryId by rememberSaveable { mutableStateOf(startCategory) }
     var show by rememberSaveable { mutableStateOf(Show.ALL) }
     var filters by remember { mutableStateOf(false) }
+    // null = search closed. An open search looks through every month, not just the one picked.
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val q = query?.trim().orEmpty()
+    BackHandler(query != null) { query = null }
     val accounts by remember { repo.accounts() }.collectAsStateWithLifecycle(emptyList())
     val categories by remember { repo.categories() }.collectAsStateWithLifecycle(emptyList())
-    val txns by remember(month, accountId, categoryId) { repo.txns(month.startMillis(), month.endMillis(), accountId, categoryId) }
+    val searching = q.isNotEmpty()
+    val txns by remember(month, accountId, categoryId, searching) {
+        if (searching) repo.txns(0, Long.MAX_VALUE, accountId, categoryId) else repo.txns(month.startMillis(), month.endMillis(), accountId, categoryId)
+    }
         .collectAsStateWithLifecycle(emptyList())
-    val rows = txns.map { it.t }.filter { (accountId != null || !it.isSecondSide) && it.shows(show) }
-    val t = totals(rows)
     val catName = categories.associate { it.id to it.name }
     val accName = accounts.associate { it.a.id to it.a.name }
+    fun LedgerTxn.matches() = !searching || listOfNotNull(title, merchant, catName[categoryId], accName[accountId]).any { it.contains(q, ignoreCase = true) }
+    val rows = txns.map { it.t }.filter { (accountId != null || !it.isSecondSide) && it.shows(show) && it.matches() }
+    val t = totals(rows)
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val active = listOfNotNull(accountId?.let { accName[it] }, categoryId?.let { catName[it] }).size
 
@@ -99,9 +118,16 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("Activity") }, subtitle = { Text(if (rows.size == 1) "1 transaction" else "${rows.size} transactions") },
+                navigationIcon = {
+                    AnimatedVisibility(query != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                        IconButton(onClick = { query = null }) { Icon(Lu.Back, "Close search") }
+                    }
+                },
                 actions = {
-                    IconButton(onClick = { filters = true }) {
-                        BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) { Icon(Lu.Filter, "Filter") }
+                    val screen = LocalConfiguration.current.screenWidthDp.dp
+                    BarGroup {
+                        ExpandingSearch(query != null, query.orEmpty(), { query = it }, { query = "" }, "Search transactions", openWidth = screen - 124.dp)
+                        BarButton(Lu.Filter, "Filter", Seat.LAST, badge = active) { filters = true }
                     }
                 },
                 scrollBehavior = scroll,
@@ -109,7 +135,7 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
         },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = barPadding())) {
-            item(key = "month") { MonthSwitcher(month, { month = it }) }
+            if (!searching) item(key = "month") { MonthSwitcher(month, { month = it }) }
             item(key = "show") {
                 Spacer(Modifier.height(12.dp))
                 ConnectedChoice(listOf(Show.ALL to "All", Show.SPENT to "Spent", Show.INCOME to "Income", Show.TRANSFERS to "Transfers"), show, { show = it })
@@ -124,9 +150,9 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
             }
             if (show != Show.TRANSFERS) item(key = "totals") { Totals(t.expense, t.income) }
             if (rows.isEmpty()) item(key = "empty") {
-                Text("No transactions in ${month.label()}.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (searching) "Nothing matches “$q”." else "No transactions in ${month.label()}.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            dayGroupedTxns(rows, { catName[it] }, { accName[it] }) { nav.navigate(EditRoute(it.id)) }
+            dayGroupedTxns(rows, { catName[it] }, { accName[it] }, monthHeaders = searching) { nav.navigate(EditRoute(it.id)) }
         }
     }
 

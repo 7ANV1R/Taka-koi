@@ -27,6 +27,7 @@ object Lu {
     val Sync @Composable get() = v(R.drawable.lucide_ic_refresh_cw)
     val Filter @Composable get() = v(R.drawable.lucide_ic_sliders_horizontal)
     val Close @Composable get() = v(R.drawable.lucide_ic_x)
+    val Search @Composable get() = v(R.drawable.lucide_ic_search)
     val Edit @Composable get() = v(R.drawable.lucide_ic_pencil)
     val Plus @Composable get() = v(R.drawable.lucide_ic_plus)
     val Link @Composable get() = v(R.drawable.lucide_ic_link)

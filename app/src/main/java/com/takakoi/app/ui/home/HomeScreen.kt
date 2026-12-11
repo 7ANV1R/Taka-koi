@@ -2,6 +2,9 @@
 
 package com.takakoi.app.ui.home
 
+import com.takakoi.app.ui.Seat
+import com.takakoi.app.ui.BarButton
+import com.takakoi.app.ui.BarGroup
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -118,9 +121,11 @@ fun HomeScreen(nav: NavHostController) {
             LargeFlexibleTopAppBar(
                 title = { Text("Taka Koi") },
                 actions = {
-                    IconButton(onClick = { nav.navigate(SettingsRoute) }) { Icon(Lu.Settings, "Settings") }
+                    BarGroup {
+                        BarButton(Lu.Settings, "Settings", if (DebugTools.enabled) Seat.FIRST else Seat.ALONE) { nav.navigate(SettingsRoute) }
+                        if (DebugTools.enabled) BarButton(Lu.Sync, "Debug import", Seat.LAST) { menu = true }
+                    }
                     if (DebugTools.enabled) {
-                        IconButton(onClick = { menu = true }) { Icon(Lu.Sync, "Debug import") }
                         DropdownMenu(menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Import SMS dump (debug)") }, onClick = {
                                 menu = false
@@ -142,14 +147,13 @@ fun HomeScreen(nav: NavHostController) {
                     val all = list.map { it.a }
                     val cash = all.filter { it.kind != AccountKind.CREDIT_CARD }.sortedBy { it.bank.ordinal }
                     val cards = all.filter { it.kind == AccountKind.CREDIT_CARD }
-                    val cardIds = cards.map { it.id }.toSet()
                     val catName = categories.associate { it.id to it.name }
                     val accName = all.associate { it.id to it.name }
                     val latest = recent.map { it.t }.filterNot { it.isSecondSide || (it.kind == TxnKind.UNMATCHED && it.excluded) }.take(5)
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = barPadding())) {
                         if (owner.walletNumbers.isEmpty() && owner.names.isEmpty()) item(key = "setup") { SetupPrompt { nav.navigate(SettingsRoute) } }
-                        item(key = "worth") { NetWorth(cash, cards) { nav.goTab(CardRoute) } }
-                        item(key = "months") { Months(month, twoMonths.map { it.t }, cardIds) { nav.goTab(InsightsRoute) } }
+                        item(key = "worth") { NetWorth(cash) }
+                        item(key = "months") { Months(month, twoMonths.map { it.t }) { nav.goTab(InsightsRoute) } }
                         item(key = "acc-title") { SectionTitle("Banks & wallets") }
                         itemsIndexed(cash, key = { _, a -> a.id }) { i, a ->
                             AccountRow(a, i, cash.size, Modifier.animateItem()) { nav.navigate(AccountRoute(a.id)) }
@@ -186,12 +190,9 @@ private fun SetupPrompt(onSetUp: () -> Unit) {
     }
 }
 
-/** Net worth = money in banks and wallets. The card limit isn't yours; what you owe on it is shown under it. */
+/** Net worth = money in banks and wallets. The card has its own tab. */
 @Composable
-private fun NetWorth(cash: List<LedgerAccount>, cards: List<LedgerAccount>, onCard: () -> Unit) {
-    val worth = cash.sumOf { it.lastBalance ?: 0 }
-    val owed = cards.sumOf { it.owed ?: 0 }
-    val dueDate = cards.firstNotNullOfOrNull { a -> a.dueDate.takeIf { (a.totalDue ?: 0) > 0 } }
+private fun NetWorth(cash: List<LedgerAccount>) {
     val c = MaterialTheme.colorScheme
     Card(
         Modifier.fillMaxWidth().padding(horizontal = screenPad), shape = MaterialTheme.shapes.extraLarge,
@@ -199,42 +200,26 @@ private fun NetWorth(cash: List<LedgerAccount>, cards: List<LedgerAccount>, onCa
     ) {
         Box {
             // The one expressive shape on Home: decoration only, bleeding off the corner.
-            Box(Modifier.size(180.dp).offset(x = 230.dp, y = (-50).dp).rotate(18f).background(c.primary.copy(alpha = 0.12f), MaterialShapes.Cookie12Sided.toShape()))
-            Column(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = if (cards.isEmpty()) 24.dp else 16.dp)) {
-                    Text("Net worth", style = MaterialTheme.typography.titleMediumEmphasized)
-                    BigMoney(worth, MaterialTheme.typography.displayLargeEmphasized)
-                }
-                if (cards.isNotEmpty()) {
-                    HorizontalDivider(color = c.onPrimaryContainer.copy(alpha = 0.12f))
-                    Column(Modifier.fillMaxWidth().clickable(onClick = onCard).padding(horizontal = 24.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // Before the first statement SMS nothing says what is owed; don't pretend it is zero.
-                        if (cards.all { it.owed == null }) Line("Credit card to pay", "No bill yet")
-                        else Line("Credit card to pay" + (dueDate?.let { " · due $it" } ?: ""), if (owed > 0) "−" + formatTaka(owed) else formatTaka(0))
-                        if (owed > 0) Line("Left after paying it", formatTaka(worth - owed).replace("-", "−"), strong = true)
-                    }
-                }
+            // matchParentSize: the shape must not make the card taller.
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.size(180.dp).offset(x = 230.dp, y = (-50).dp).rotate(18f).background(c.primary.copy(alpha = 0.12f), MaterialShapes.Cookie12Sided.toShape()))
+            }
+            Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                Text("Net worth", style = MaterialTheme.typography.titleMediumEmphasized)
+                BigMoney(cash.sumOf { it.lastBalance ?: 0 }, MaterialTheme.typography.displayLargeEmphasized)
             }
         }
     }
 }
 
-@Composable
-private fun Line(label: String, value: String, strong: Boolean = false) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(label, style = if (strong) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-    Text(value, style = (if (strong) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.bodyLarge).merge(tabular))
-}
-
 /** This month so far next to last month, spending and income, so a salary paid at month end is still in view. */
 @Composable
-private fun Months(month: YearMonth, rows: List<LedgerTxn>, cardIds: Set<String>, onClick: () -> Unit) {
+private fun Months(month: YearMonth, rows: List<LedgerTxn>, onClick: () -> Unit) {
     val start = month.startMillis()
     val now = rows.filter { it.occurredAt >= start }
     val prev = rows.filter { it.occurredAt < start }
     val t = totals(now)
     val p = totals(prev)
-    val onCard = now.filter { it.isSpend && it.accountId in cardIds }.sumOf { it.amount }
     val c = MaterialTheme.colorScheme
     fun name(m: YearMonth) = m.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = screenPad).padding(top = 12.dp), shape = MaterialTheme.shapes.extraLarge,
@@ -243,8 +228,7 @@ private fun Months(month: YearMonth, rows: List<LedgerTxn>, cardIds: Set<String>
             Text("${name(month)} so far", style = MaterialTheme.typography.titleSmallEmphasized, color = c.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             Row {
-                Figure(Modifier.weight(1f), Lu.Out, "Spent", "−" + formatTaka(t.expense), AppTheme.money.expense,
-                    onCard.takeIf { it > 0 }?.let { "${formatTaka(it)} on credit card" })
+                Figure(Modifier.weight(1f), Lu.Out, "Spent", "−" + formatTaka(t.expense), AppTheme.money.expense, null)
                 Figure(Modifier.weight(1f), Lu.In, "Income", "+" + formatTaka(t.income), AppTheme.money.income, null)
             }
             HorizontalDivider(Modifier.padding(vertical = 14.dp), color = c.outlineVariant)

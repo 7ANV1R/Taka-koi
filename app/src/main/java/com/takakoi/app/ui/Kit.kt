@@ -2,6 +2,34 @@
 
 package com.takakoi.app.ui
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ripple
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +41,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -22,7 +49,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,19 +141,34 @@ fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
     }
 }
 
-/** Connected button group: one choice from a few. */
+/**
+ * One choice out of a few, as a track with a single pill that slides to the choice on a spring. The pill and the
+ * label colours move together, so nothing switches before the shape gets there.
+ */
 @Composable
 fun <T> ConnectedChoice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = screenPad), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { i, (value, label) ->
-            ToggleButton(
-                checked = value == selected, onCheckedChange = { onSelect(value) }, modifier = Modifier.weight(1f),
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-            ) { Text(label, maxLines = 1) }
+    val c = MaterialTheme.colorScheme
+    val idx = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val pos by animateFloatAsState(idx.toFloat(), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "choice")
+    Box(modifier.fillMaxWidth().padding(horizontal = screenPad).height(48.dp).clip(CircleShape).background(c.surfaceContainerHigh)) {
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth(1f / options.size)
+                .graphicsLayer { translationX = pos * size.width }
+                .padding(4.dp).background(c.primary, CircleShape),
+        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { i, (value, label) ->
+                // How much of the pill sits under this label right now.
+                val under = (1f - kotlin.math.abs(pos - i)).coerceIn(0f, 1f)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                        .selectable(i == idx, role = Role.RadioButton, onClick = { onSelect(value) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = androidx.compose.ui.graphics.lerp(c.onSurfaceVariant, c.onPrimary, under),
+                        style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
         }
     }
 }
@@ -151,3 +192,70 @@ fun BigMoney(amount: Long, style: androidx.compose.ui.text.TextStyle = MaterialT
 /** Segmented items sit on a visible tonal container in both light and dark. */
 @Composable
 fun segColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+
+/** Where a button sits in a connected group: outer corners round, inner corners tight. */
+enum class Seat { ALONE, FIRST, MIDDLE, LAST }
+
+@Composable
+private fun seatShape(seat: Seat, inner: Dp, outer: Dp = 22.dp): Shape {
+    val start = if (seat == Seat.ALONE || seat == Seat.FIRST) outer else inner
+    val end = if (seat == Seat.ALONE || seat == Seat.LAST) outer else inner
+    return RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end)
+}
+
+/** Top-bar actions as one connected group, like M3 Expressive button groups. */
+@Composable
+fun BarGroup(content: @Composable RowScope.() -> Unit) =
+    Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+
+/** One button of a [BarGroup]. Pressed, it widens on a spring and its tight corners go round. */
+@Composable
+fun BarButton(icon: ImageVector, label: String, seat: Seat, badge: Int = 0, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val w by animateDpAsState(if (pressed) 58.dp else 48.dp, motion.fastSpatialSpec(), label = "press width")
+    val inner by animateDpAsState(if (pressed) 22.dp else 6.dp, motion.fastSpatialSpec(), label = "press corner")
+    val bg by animateColorAsState(if (pressed) c.secondaryContainer else c.surfaceContainerHighest, motion.fastEffectsSpec(), label = "press colour")
+    Box(
+        Modifier.width(w).height(44.dp).clip(seatShape(seat, inner)).background(bg)
+            .clickable(src, ripple(), role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) { Icon(icon, label, Modifier.size(20.dp)) }
+    }
+}
+
+/**
+ * The first button of a [BarGroup] that grows leftwards into a search field on a spring (and back on close).
+ * [openWidth] is how wide it gets; the field takes focus once open.
+ */
+@Composable
+fun ExpandingSearch(open: Boolean, query: String, onQuery: (String) -> Unit, onOpen: () -> Unit, hint: String, openWidth: Dp) {
+    val c = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val p by animateFloatAsState(if (open) 1f else 0f, motion.defaultSpatialSpec(), label = "search")
+    val f = p.coerceIn(0f, 1f)
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(open) { if (open) focus.requestFocus() else focusManager.clearFocus() }
+    Row(
+        Modifier.width(lerp(48.dp, openWidth, p)).height(44.dp)
+            .clip(seatShape(Seat.FIRST, lerp(6.dp, 22.dp, f))).background(c.surfaceContainerHighest)
+            .clickable(enabled = !open, role = Role.Button, onClickLabel = "Search", onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Lu.Search, if (open) null else "Search", Modifier.padding(start = 14.dp).size(20.dp))
+        if (open || f > 0.02f) {
+            BasicTextField(
+                query, onQuery, singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
+                cursorBrush = SolidColor(c.primary),
+                modifier = Modifier.weight(1f).padding(start = 10.dp).graphicsLayer { alpha = f }.focusRequester(focus),
+                decorationBox = { inner -> Box { if (query.isEmpty()) Text(hint, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1); inner() } },
+            )
+            if (query.isNotEmpty()) Icon(Lu.Close, "Clear", Modifier.clip(CircleShape).clickable { onQuery("") }.padding(12.dp).size(18.dp))
+        }
+    }
+}
