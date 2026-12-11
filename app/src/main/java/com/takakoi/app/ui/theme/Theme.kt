@@ -23,7 +23,7 @@ private val Light = lightColorScheme(
     primaryContainer = Color(0xFFA6F2C6), onPrimaryContainer = Color(0xFF002112),
     secondary = Color(0xFF4E6355), onSecondary = Color.White,
     secondaryContainer = Color(0xFFD0E8D6), onSecondaryContainer = Color(0xFF0B1F14),
-    tertiary = Color(0xFF3B6470), tertiaryContainer = Color(0xFFBFE9F8), onTertiaryContainer = Color(0xFF001F27),
+    tertiary = Color(0xFF4F5BA8), onTertiary = Color.White, tertiaryContainer = Color(0xFFDDE1FF), onTertiaryContainer = Color(0xFF07164F),
     background = Color(0xFFF6FBF5), onBackground = Color(0xFF171D19),
     surface = Color(0xFFF6FBF5), onSurface = Color(0xFF171D19),
     surfaceVariant = Color(0xFFDCE5DC), onSurfaceVariant = Color(0xFF404943),
@@ -38,7 +38,7 @@ private val Dark = darkColorScheme(
     primaryContainer = Color(0xFF005234), onPrimaryContainer = Color(0xFFA6F2C6),
     secondary = Color(0xFFB4CCBA), onSecondary = Color(0xFF203528),
     secondaryContainer = Color(0xFF364B3E), onSecondaryContainer = Color(0xFFD0E8D6),
-    tertiary = Color(0xFFA3CDDB), tertiaryContainer = Color(0xFF214C57), onTertiaryContainer = Color(0xFFBFE9F8),
+    tertiary = Color(0xFFB9C3FF), onTertiary = Color(0xFF1F2B77), tertiaryContainer = Color(0xFF36428E), onTertiaryContainer = Color(0xFFDDE1FF),
     background = Color(0xFF0F1511), onBackground = Color(0xFFDFE4DE),
     surface = Color(0xFF0F1511), onSurface = Color(0xFFDFE4DE),
     surfaceVariant = Color(0xFF404943), onSurfaceVariant = Color(0xFFC0C9C1),
@@ -51,8 +51,8 @@ private val Dark = darkColorScheme(
 @Immutable
 data class MoneyColors(val income: Color, val expense: Color, val transfer: Color)
 
-private val LightMoney = MoneyColors(income = Color(0xFF0F7A4C), expense = Color(0xFFB3261E), transfer = Color(0xFF3B6470))
-private val DarkMoney = MoneyColors(income = Color(0xFF8BD5AB), expense = Color(0xFFFFB4AB), transfer = Color(0xFFA3CDDB))
+private val LightMoney = MoneyColors(income = Color(0xFF0F7A4C), expense = Color(0xFFB3261E), transfer = Color(0xFF4F5BA8))
+private val DarkMoney = MoneyColors(income = Color(0xFF8BD5AB), expense = Color(0xFFFFB4AB), transfer = Color(0xFFB9C3FF))
 private val LocalMoney = staticCompositionLocalOf { LightMoney }
 
 object AppTheme {

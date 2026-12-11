@@ -73,7 +73,13 @@ data class Totals(val income: Long, val expense: Long) {
 }
 
 /** Only real income and spending: transfers, reversals, unmatched gaps and owner-excluded rows don't count. */
-private val LedgerTxn.isIncome get() = kind == TxnKind.INCOME || (kind == TxnKind.UNMATCHED && !outflow)
+val LedgerTxn.isIncome get() = kind == TxnKind.INCOME || (kind == TxnKind.UNMATCHED && !outflow)
+
+/** Counts as spending: real expenses, fees, and gaps the owner chose to count. */
+val LedgerTxn.isSpend get() = countsInTotals && !isIncome
+val LedgerTxn.isTransfer get() = kind == TxnKind.TRANSFER_IN || kind == TxnKind.TRANSFER_OUT
+/** All-accounts lists show a linked transfer once, by its sending side. */
+val LedgerTxn.isSecondSide get() = kind == TxnKind.TRANSFER_IN && transferGroupId != null && transferGroupId != id
 
 fun totals(txns: List<LedgerTxn>) = Totals(
     income = txns.filter { it.countsInTotals && it.isIncome }.sumOf { it.amount },
@@ -123,7 +129,6 @@ fun accountIcon(kind: AccountKind): ImageVector = when (kind) {
     AccountKind.WALLET -> Icons.Rounded.AccountBalanceWallet
 }
 
-private val LedgerTxn.isTransfer get() = kind == TxnKind.TRANSFER_IN || kind == TxnKind.TRANSFER_OUT
 
 /** Signed, coloured amount. Sign and icon carry the meaning, colour only supports it. */
 @Composable
@@ -159,51 +164,6 @@ fun TxnBadges(t: LedgerTxn) = Row(horizontalArrangement = Arrangement.spacedBy(4
     if (t.kind == TxnKind.UNMATCHED) Badge("Unmatched")
     if (t.excluded && t.kind != TxnKind.UNMATCHED) Badge("Not counted")
     if (t.originalCurrency != null) Badge("${t.originalCurrency} ${formatTaka(t.originalAmount ?: 0).removePrefix("৳")}")
-}
-
-@Composable
-fun TxnRow(t: LedgerTxn, categoryName: String?, accountName: String?, onClick: () -> Unit) {
-    val transfer = t.isTransfer
-    ListItem(
-        modifier = Modifier.semantics { contentDescription = "${t.title}, ${formatTaka(t.amount)}" },
-        onClick = onClick,
-        leadingContent = {
-            Box(
-                Modifier.size(44.dp).background(
-                    if (transfer) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer, CircleShape,
-                ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (transfer) Icons.AutoMirrored.Rounded.CompareArrows else categoryIcon(t.categoryId), null,
-                    tint = if (transfer) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-        },
-        content = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            val parts = listOfNotNull(if (transfer) "Transfer" else categoryName, accountName, timeLabel(t.occurredAt))
-            androidx.compose.foundation.layout.Column {
-                Text(parts.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (t.kind == TxnKind.FEE || t.estimated || t.reversed || t.excluded || t.originalCurrency != null) {
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp)); TxnBadges(t)
-                }
-            }
-        },
-        trailingContent = { Amount(t) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
-}
-
-@Composable
-fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onChange(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Previous month") }
-        Text(month.label(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < YearMonth.now()) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Next month")
-        }
-    }
 }
 
 /** The edit to save from the Entry screen's fields. */

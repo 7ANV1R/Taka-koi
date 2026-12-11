@@ -91,7 +91,7 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         private const val KEY_USD = "usd_rate_poisha"
         private const val WEEK = 7 * 24 * 3_600_000L
         /** Bump when buildLedger's rules change, so installed apps rebuild once. */
-        const val LEDGER_VERSION = 3
+        const val LEDGER_VERSION = 4
         private const val KEY_BUILT = "ledger_built"
         val DEFAULT_CATEGORIES = listOf(
             Triple("food", "Food & Dining", false), Triple("groceries", "Groceries", false), Triple("transport", "Transport", false),

@@ -80,12 +80,16 @@ interface LedgerDao {
     @Query("UPDATE category SET name = :name, updatedAt = :now WHERE id = :id") suspend fun renameCategory(id: String, name: String, now: Long)
 }
 
-@Database(entities = [RawSmsEntity::class, AccountEntity::class, TxnEntity::class, TxnEditEntity::class, CategoryEntity::class], version = 1)
+@Database(entities = [RawSmsEntity::class, AccountEntity::class, TxnEntity::class, TxnEditEntity::class, CategoryEntity::class], version = 2)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): LedgerDao
 
     companion object {
-        fun open(context: Context) = Room.databaseBuilder(context, AppDatabase::class.java, "takakoi.db").build()
+        private val ADD_OWED = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) = db.execSQL("ALTER TABLE account ADD COLUMN owed INTEGER")
+        }
+
+        fun open(context: Context) = Room.databaseBuilder(context, AppDatabase::class.java, "takakoi.db").addMigrations(ADD_OWED).build()
     }
 }
 

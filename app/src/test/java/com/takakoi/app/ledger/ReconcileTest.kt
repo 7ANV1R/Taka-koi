@@ -111,4 +111,11 @@ class ReconcileTest {
         val ebl = l.accounts.single { it.id == "EBL:0966" }
         assertEquals(1533271L, ebl.totalDue); assertEquals(0L, ebl.minDue)
     }
+
+    @Test fun cardOwesUnpaidBillPlusNewSwipes() {
+        val bill = eblBill(0, "25332.71", "8510.28", "10-DEC-26")
+        val buy = eblBuy(30, "1,000.00", "SHOP", "100000.00")
+        assertEquals(2633271L, ledger(bill, buy).accounts.single { it.id == "EBL:0966" }.owed)
+        assertEquals(100000L, ledger(bill, buy, eblPay(60, "25332.71", "125332.71")).accounts.single { it.id == "EBL:0966" }.owed)
+    }
 }

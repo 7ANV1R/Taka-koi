@@ -53,6 +53,8 @@ data class LedgerAccount(
     val totalDue: Long? = null,
     val minDue: Long? = null,
     val dueDate: String? = null,
+    /** Card only: what you owe right now, the unpaid statement plus swipes since it. */
+    val owed: Long? = null,
 )
 
 data class LedgerTxn(

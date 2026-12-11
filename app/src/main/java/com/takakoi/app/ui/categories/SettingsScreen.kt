@@ -19,6 +19,19 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.takakoi.app.ui.CategoryIcon
+import com.takakoi.app.ui.SectionTitle
+import com.takakoi.app.ui.screenPad
+import com.takakoi.app.ui.segmentGap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -41,32 +54,46 @@ import androidx.navigation.NavHostController
 import com.takakoi.app.core.formatTaka
 import com.takakoi.app.core.parseTaka
 import com.takakoi.app.data.CategoryEntity
-import com.takakoi.app.ui.AppNavBar
-import com.takakoi.app.ui.categoryIcon
 import com.takakoi.app.ui.rememberRepo
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CategoriesScreen(nav: NavHostController) {
+fun SettingsScreen(nav: NavHostController) {
     val repo = rememberRepo()
     val scope = rememberCoroutineScope()
     val categories by remember { repo.categories() }.collectAsStateWithLifecycle(emptyList())
     var editing by remember { mutableStateOf<CategoryEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Categories") }) },
-        bottomBar = { AppNavBar(nav) },
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("Add") }) },
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                scrollBehavior = scroll,
+            )
+        },
+        floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("Category") }) },
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
-            listOf(false to "Spending", true to "Income").forEach { (income, label) ->
-                item(key = "h$income") { Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp)) }
-                items(categories.filter { it.income == income }, key = { it.id }) { c ->
-                    ListItem(onClick = { editing = c }, leadingContent = { Icon(categoryIcon(c.id), null) }, content = { Text(c.name) })
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 112.dp)) {
+            listOf(false to "Spending categories", true to "Income categories").forEach { (income, label) ->
+                val group = categories.filter { it.income == income }
+                item(key = "h$income") { SectionTitle(label) }
+                itemsIndexed(group, key = { _, c -> c.id }) { i, c ->
+                    ListItem(
+                        onClick = { editing = c },
+                        modifier = Modifier.padding(horizontal = screenPad).padding(bottom = if (i < group.size - 1) segmentGap else 0.dp),
+                        shapes = ListItemDefaults.segmentedShapes(i, group.size), colors = com.takakoi.app.ui.segColors(),
+                        leadingContent = { CategoryIcon(c.id) },
+                        supportingContent = if (c.isDefault) null else ({ Text("Your category") }),
+                        trailingContent = { Icon(Icons.Rounded.Edit, "Rename", tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    ) { Text(c.name, style = MaterialTheme.typography.titleMediumEmphasized) }
                 }
             }
+            item(key = "usd-title") { SectionTitle("Currency") }
             item(key = "usd") { UsdRate() }
         }
     }
@@ -84,7 +111,7 @@ private fun UsdRate() {
     val rate by repo.usdRate.collectAsStateWithLifecycle()
     var text by remember(rate) { mutableStateOf(formatTaka(rate).removePrefix("৳").replace(",", "")) }
     val valid = runCatching { parseTaka(text) }.getOrNull()?.takeIf { it > 0 }
-    Card(Modifier.fillMaxWidth().padding(16.dp)) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = screenPad), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("USD rate", style = MaterialTheme.typography.titleMedium)
             Text("Used only when a USD charge has no balance SMS to work out its real taka cost. Those entries show “Estimated”.",

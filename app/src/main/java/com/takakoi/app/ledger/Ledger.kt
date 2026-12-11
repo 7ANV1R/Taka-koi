@@ -122,11 +122,15 @@ private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill
         val (billAt, bill) = (if (bank == Bank.EBL) bills.lastOrNull { it.second.mask == mask } else null) ?: (0L to null)
         // What's still owed: the statement's due minus card payments that arrived after it.
         val paid = ws.filter { it.p?.channel == Channel.CARD_PAYMENT && it.t.occurredAt > billAt }.sumOf { it.t.amount }
+        val swiped = work.filter {
+            it.t.accountId == id && it.t.occurredAt > billAt && !it.t.reversed && (it.t.kind == TxnKind.EXPENSE || it.t.kind == TxnKind.FEE)
+        }.sumOf { it.t.amount }
         LedgerAccount(
             id = id, bank = bank, mask = mask,
             kind = when (bank) { Bank.EBL -> AccountKind.CREDIT_CARD; Bank.BKASH -> AccountKind.WALLET; else -> AccountKind.BANK },
             name = if (bank == Bank.EBL) "EBL Card" else bank.label,
             lastBalance = last?.t?.balanceAfter, lastBalanceAt = last?.t?.occurredAt,
             totalDue = bill?.let { maxOf(0, it.totalDue - paid) }, minDue = bill?.let { maxOf(0, it.minDue - paid) }, dueDate = bill?.dueDate,
+            owed = bill?.let { maxOf(0, it.totalDue + swiped - paid) },
         )
     }.sortedBy { it.bank.ordinal }
