@@ -8,21 +8,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LedgerCoreTest {
-    @Test fun duplicateBodyWithin10MinIsOne() {
+    @Test fun sameSmsTwiceIsOne() {
         val a = cityOut(0, "4,100", "6,159", ch = "ATM")
-        val b = a.copy(date = a.date + 30_000, key = a.key + "b")
-        assertEquals(1, buildLedger(listOf(a, b), emptyMap()).txns.size)
+        assertEquals(1, buildLedger(listOf(a, a), emptyMap()).txns.count { it.smsKey != null })
     }
 
-    @Test fun duplicateBodyAfter11MinIsTwo() {
-        val a = cityOut(0, "4,100", "6,159", ch = "ATM")
-        val b = a.copy(date = a.date + 11 * MIN, key = a.key + "b")
-        assertEquals(2, buildLedger(listOf(a, b), emptyMap()).txns.size)
+    @Test fun identicalBodiesAreSeparateEvents() {
+        // real City data: "Tk. 4,100 Deposit | Tk. 6,159 Balance" at 22:31, 22:37:07 and 22:37:10 were three real events
+        val a = cityIn(0, "4,100", "6,159")
+        val b = a.copy(date = a.date + 3000, key = a.key + "b")
+        assertEquals(2, buildLedger(listOf(a, b), emptyMap()).txns.count { it.smsKey != null })
     }
 
     @Test fun sameMinuteDifferentBodyIsTwo() {
         val l = buildLedger(listOf(ibblIn(0, "10", "159.29"), ibblIn(0, "10000", "10159.29")), emptyMap())
-        assertEquals(2, l.txns.size)
+        assertEquals(2, l.txns.count { it.smsKey != null })
     }
 
     @Test fun rebuildIsStable() {

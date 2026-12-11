@@ -1,0 +1,83 @@
+package com.takakoi.app.ledger
+
+import com.takakoi.app.core.Bank
+import com.takakoi.app.core.TxnKind
+import kotlin.math.abs
+
+private fun Work.effect() = if (debit) -t.amount else t.amount
+
+/**
+ * Makes each account's entries add up to the bank's own balances. Between two balance checkpoints:
+ * one USD entry takes the real taka drop; an unexplained credit that matches a one-sided own transfer becomes
+ * its receiving side; a small extra drop on a debit becomes a linked fee; anything else becomes an Unmatched
+ * row, shown but left out of totals.
+ */
+internal fun reconcile(work: MutableList<Work>) {
+    val mains = work.withIndex().filter { it.value.p != null }
+        .sortedWith(compareBy({ it.value.t.occurredAt }, { it.value.t.id }))
+        .groupBy { it.value.t.accountId }
+
+    for ((_, entries) in mains) {
+        var prev: Long? = null
+        val pending = ArrayList<IndexedValue<Work>>()
+        for ((k, e) in entries.withIndex()) {
+            pending += e
+            val bal = e.value.t.balanceAfter ?: continue
+            // Banks send a batch of SMS that all show the balance after the whole batch (StanChart 1.96 + 13.04 → 102.79).
+            val next = entries.getOrNull(k + 1)?.value?.t
+            if (next != null && next.balanceAfter == bal && next.occurredAt - e.value.t.occurredAt <= 2 * MINUTE) continue
+            if (prev != null) settle(work, pending, bal - prev)
+            prev = bal
+            pending.clear()
+        }
+    }
+}
+
+private fun settle(work: MutableList<Work>, pending: List<IndexedValue<Work>>, change: Long) {
+    val children = work.filter { it.p == null }.groupBy { it.t.parentTxnId }
+    val usd = pending.filter { it.value.t.originalCurrency == "USD" }
+    val known = pending.filter { usd.size != 1 || it !in usd }
+        .sumOf { (_, w) -> w.effect() + (children[w.t.id]?.sumOf { it.effect() } ?: 0) }
+    val gap = change - known
+    val last = pending.last().value
+    val tolerance = if (last.bank == Bank.CITY) 100 else 0 // City states whole taka: amount and balance each round
+    when {
+        usd.size == 1 && gap < 0 -> {
+            val (i, w) = usd.single()
+            work[i] = w.copy(t = w.t.copy(amount = -gap, estimated = false))
+        }
+        abs(gap) <= tolerance -> Unit
+        gap > 0 && inferTransferIn(work, last, gap) -> Unit
+        gap < 0 && last.debit && -gap <= maxOf(5000L, last.t.amount * 5 / 100) ->
+            work += Work(feeRow(last.t, -gap, "${last.t.id}#hfee"), null, last.bank, true)
+        else -> work += Work(
+            last.t.copy(
+                id = "${last.t.id}#gap", smsKey = null, kind = TxnKind.UNMATCHED, amount = abs(gap), originalAmount = null,
+                originalCurrency = null, estimated = false, balanceAfter = null, title = "Unmatched difference", merchant = null,
+                transferGroupId = null, parentTxnId = last.t.id, excluded = true, reversed = false, smsBody = null, outflow = gap < 0,
+            ),
+            null, last.bank, gap < 0,
+        )
+    }
+}
+
+/** An own transfer sent with no SMS from the receiving side (CellFin → bKash) shows up here as unexplained money in. */
+private fun inferTransferIn(work: MutableList<Work>, checkpoint: Work, gap: Long): Boolean {
+    val here = checkpoint.t
+    val received = work.filter { it.t.kind == TxnKind.TRANSFER_IN }.mapNotNull { it.t.transferGroupId }.toSet()
+    val out = work.filter { w ->
+        val p = w.p ?: return@filter false
+        val t = w.t
+        val target = if (p.counterparty?.startsWith("bKash", ignoreCase = true) == true) here.accountId == "${Bank.BKASH}:main" else true
+        t.kind == TxnKind.TRANSFER_OUT && p.ownTarget && t.transferGroupId !in received && t.accountId != here.accountId && target &&
+            t.occurredAt - here.occurredAt <= 30 * MINUTE && here.occurredAt - t.occurredAt <= 48 * HOUR_MS && abs(t.amount - gap) <= 2000
+    }.maxByOrNull { it.t.occurredAt } ?: return false
+    work += Work(
+        out.t.copy(
+            id = "${out.t.id}#in", accountId = here.accountId, smsKey = null, kind = TxnKind.TRANSFER_IN, amount = gap,
+            balanceAfter = null, occurredAt = out.t.occurredAt, merchant = null, parentTxnId = null, smsBody = null, outflow = false,
+        ),
+        null, checkpoint.bank, false,
+    )
+    return true
+}

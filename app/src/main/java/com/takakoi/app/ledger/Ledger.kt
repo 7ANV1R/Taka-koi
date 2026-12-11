@@ -49,8 +49,9 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
         work += baseRows(r, bank, tx, usdRatePoisha)
     }
 
-    linkTransfers(work, edits)
     markReversals(work)
+    linkTransfers(work, edits)
+    reconcile(work)
 
     val finished = work.map { w ->
         val t = w.t.copy(categoryId = categorize(w))
@@ -58,7 +59,8 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
         t.copy(title = e.title ?: t.title, categoryId = e.categoryId ?: t.categoryId, excluded = e.excluded ?: t.excluded)
     }.sortedWith(compareBy({ it.occurredAt }, { it.id }))
 
-    return Ledger(accounts(work), finished)
+    val bills = parsed.mapNotNull { it.third as? ParsedSms.CardBill }
+    return Ledger(accounts(work, bills), finished)
 }
 
 private fun baseRows(r: RawSms, bank: Bank, tx: ParsedSms.Txn, usdRate: Long): List<Work> {
@@ -86,6 +88,7 @@ private fun baseRows(r: RawSms, bank: Bank, tx: ParsedSms.Txn, usdRate: Long): L
         excluded = tx.channel == Channel.DPS,
         reversed = false,
         smsBody = r.body,
+        outflow = tx.debit,
     )
     val rows = mutableListOf(Work(main, tx, bank, tx.debit))
     if (tx.fee > 0) rows += Work(feeRow(main, tx.fee, "${main.id}#fee"), null, bank, true)
@@ -95,7 +98,7 @@ private fun baseRows(r: RawSms, bank: Bank, tx: ParsedSms.Txn, usdRate: Long): L
 internal fun feeRow(parent: LedgerTxn, amount: Long, id: String) = parent.copy(
     id = id, smsKey = null, kind = TxnKind.FEE, amount = amount, originalAmount = null, originalCurrency = null,
     estimated = false, balanceAfter = null, title = "Fee · ${parent.title}", merchant = null, categoryId = null,
-    transferGroupId = null, parentTxnId = parent.id, excluded = false, reversed = false, smsBody = null,
+    transferGroupId = null, parentTxnId = parent.id, excluded = false, reversed = false, smsBody = null, outflow = true,
 )
 
 private fun label(tx: ParsedSms.Txn) = when (tx.channel) {
@@ -111,14 +114,17 @@ private fun label(tx: ParsedSms.Txn) = when (tx.channel) {
     Channel.DPS -> "DPS Closed"
 }
 
-private fun accounts(work: List<Work>): List<LedgerAccount> =
+private fun accounts(work: List<Work>, bills: List<ParsedSms.CardBill>): List<LedgerAccount> =
     work.filter { it.p != null }.groupBy { it.t.accountId }.map { (id, ws) ->
         val bank = ws.first().bank
         val mask = ws.mapNotNull { it.p?.mask }.lastOrNull()
+        val last = ws.filter { it.t.balanceAfter != null }.maxWithOrNull(compareBy({ it.t.occurredAt }, { it.t.id }))
+        val bill = if (bank == Bank.EBL) bills.lastOrNull { it.mask == mask } else null
         LedgerAccount(
             id = id, bank = bank, mask = mask,
             kind = when (bank) { Bank.EBL -> AccountKind.CREDIT_CARD; Bank.BKASH -> AccountKind.WALLET; else -> AccountKind.BANK },
             name = if (bank == Bank.EBL) "EBL Card" else bank.label,
-            lastBalance = null, lastBalanceAt = null,
+            lastBalance = last?.t?.balanceAfter, lastBalanceAt = last?.t?.occurredAt,
+            totalDue = bill?.totalDue, minDue = bill?.minDue, dueDate = bill?.dueDate,
         )
     }.sortedBy { it.bank.ordinal }

@@ -74,6 +74,8 @@ data class LedgerTxn(
     val excluded: Boolean,
     val reversed: Boolean,
     val smsBody: String?,
+    /** Money left the account. */
+    val outflow: Boolean = false,
 ) {
     val countsInTotals: Boolean
         get() = kind in setOf(TxnKind.EXPENSE, TxnKind.FEE, TxnKind.INCOME) && !excluded && !reversed

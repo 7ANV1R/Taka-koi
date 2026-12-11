@@ -46,3 +46,5 @@ internal fun scOut(min: Long, amt: String, bal: String) =
     sms("StanChartBD", min, "Dear Client, BDT $amt was withdrawn from Acc. ending xxxxxxx0501 on 03-Dec-26. Your available balance is now BDT $bal")
 internal fun scAtmNoBal(min: Long, amt: String) =
     sms("StanChartBD", min, "Dear Client, BDT $amt were withdrawn from Account No. xxxxxxx0501 on 01-Dec-26 using an ATM. Thank you!")
+internal fun scDebit(min: Long, amt: String, bal: String, sec: Long = 0) =
+    sms("StanChartBD", min, "Dear Client, BDT $amt was debited from Acc. ending xxxxxxx0501 on 24-Oct-26. Available balance is now BDT $bal.").let { it.copy(date = it.date + sec * 1000) }

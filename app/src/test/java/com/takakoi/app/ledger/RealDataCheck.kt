@@ -2,6 +2,8 @@ package com.takakoi.app.ledger
 
 import com.takakoi.app.core.Bank
 import com.takakoi.app.core.ParsedSms
+import com.takakoi.app.core.TxnKind
+import com.takakoi.app.core.formatTaka
 import com.takakoi.app.core.parseSmsDump
 import com.takakoi.app.parse.parse
 import org.junit.Assert.assertTrue
@@ -24,6 +26,20 @@ class RealDataCheck {
         println("bank sms=${raws.size} missed=${missed.size}")
         missed.distinctBy { it.sender + mask(it.body).take(40) }.take(30).forEach { println("MISSED ${it.sender} | ${mask(it.body)}") }
         assertTrue("unparsed transaction SMS: ${missed.size}", missed.isEmpty())
+    }
+
+    @Test fun ledgerReconcilesWithBanks() {
+        assumeTrue(dump.exists())
+        val l = buildLedger(parseSmsDump(dump.readText()), emptyMap())
+        val day = java.text.SimpleDateFormat("MM-dd HH:mm")
+        l.accounts.forEach { a -> println("ACCOUNT ${a.id} bal=${a.lastBalance?.let(::formatTaka)} at=${a.lastBalanceAt?.let { day.format(it) }} due=${a.totalDue?.let(::formatTaka)}") }
+        println("KINDS " + l.txns.groupingBy { it.kind }.eachCount())
+        println("HIDDEN FEES " + l.txns.count { it.id.endsWith("#hfee") } + " TRANSFER FEES " + l.txns.count { it.id.endsWith("#xfee") } + " REVERSED " + l.txns.count { it.reversed } + " ESTIMATED " + l.txns.count { it.estimated })
+        l.txns.filter { it.kind == TxnKind.UNMATCHED || it.id.endsWith("fee") && !it.id.endsWith("#fee") }.forEach {
+            println("CHECK ${it.kind} ${it.accountId} ${day.format(it.occurredAt)} ${formatTaka(it.amount)} | ${it.title}")
+        }
+        val unmatched = l.txns.count { it.kind == TxnKind.UNMATCHED }
+        assertTrue("unmatched $unmatched of ${l.txns.size}", unmatched * 10 <= l.txns.size)
     }
 }
 

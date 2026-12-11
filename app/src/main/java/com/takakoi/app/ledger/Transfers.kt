@@ -9,8 +9,8 @@ import kotlin.math.abs
 private const val MAX_GAP = 2000L // Tk 20
 private const val WINDOW = 48 * HOUR_MS
 
-private fun Work.isOutCandidate() = p != null && debit && p.channel == Channel.TRANSFER && t.kind == TxnKind.EXPENSE
-private fun Work.isInCandidate() = p != null && !debit && (p.channel == Channel.DEPOSIT || p.channel == Channel.CARD_PAYMENT) && t.kind == TxnKind.INCOME
+private fun Work.isOutCandidate() = p != null && debit && p.channel == Channel.TRANSFER && t.kind == TxnKind.EXPENSE && !t.reversed
+private fun Work.isInCandidate() = p != null && !debit && (p.channel == Channel.DEPOSIT || p.channel == Channel.CARD_PAYMENT) && t.kind == TxnKind.INCOME && !t.reversed
 private fun Work.accountName() = if (bank == Bank.EBL) "EBL Card" else bank.label
 
 /** Joins own-account transfers. Manual links first, then closest-in-time auto pairs, then one-sided own transfers. */
@@ -61,19 +61,19 @@ internal fun linkTransfers(work: MutableList<Work>, edits: Map<String, TxnEdit>)
     }
 }
 
-/** Same account, debit then credit of the same amount within 30 min: the bank took it back. Both stay visible, neither counts. */
+/** Same account, a debit then a credit of the same amount within 30 min: the bank took it back. Both stay visible, neither counts. */
 internal fun markReversals(work: MutableList<Work>) {
     val used = HashSet<Int>()
-    for (d in work.indices) {
-        val a = work[d]
-        if (a.p == null || !a.debit || a.t.kind != TxnKind.EXPENSE || d in used) continue
-        val c = work.indices.firstOrNull { i ->
+    val debits = work.indices.filter { work[it].p != null && work[it].debit }.sortedBy { work[it].t.occurredAt }
+    for (d in debits) {
+        val a = work[d].t
+        val c = work.indices.filter { i ->
             val b = work[i]
-            i !in used && b.p != null && !b.debit && b.t.kind == TxnKind.INCOME && b.t.accountId == a.t.accountId &&
-                b.t.amount == a.t.amount && abs(b.t.occurredAt - a.t.occurredAt) <= 30 * MINUTE
-        } ?: continue
+            i !in used && b.p != null && !b.debit && b.t.accountId == a.accountId && b.t.amount == a.amount &&
+                b.t.occurredAt >= a.occurredAt && b.t.occurredAt - a.occurredAt <= 30 * MINUTE
+        }.minByOrNull { work[it].t.occurredAt } ?: continue
         used += d; used += c
-        work[d] = a.copy(t = a.t.copy(reversed = true))
+        work[d] = work[d].copy(t = a.copy(reversed = true))
         work[c] = work[c].copy(t = work[c].t.copy(reversed = true))
     }
 }

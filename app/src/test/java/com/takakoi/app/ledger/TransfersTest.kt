@@ -94,4 +94,9 @@ class TransfersTest {
         val t = ledger(cityOut(0, "4,100", "6,159"), cityIn(0, "4,100", "10,259"))
         assertTrue(t.all { it.reversed }); assertTrue(t.none { it.countsInTotals })
     }
+
+    @Test fun creditBeforeDebitIsNotReversal() {
+        val t = ledger(cityIn(0, "4,100", "6,159"), cityOut(9, "4,100", "2,059", ch = "ATM"))
+        assertTrue(t.none { it.reversed })
+    }
 }
