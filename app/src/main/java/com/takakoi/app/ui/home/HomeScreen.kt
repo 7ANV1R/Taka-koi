@@ -2,6 +2,7 @@
 
 package com.takakoi.app.ui.home
 
+import com.takakoi.app.ui.FitText
 import com.takakoi.app.ui.Seat
 import com.takakoi.app.ui.BarButton
 import com.takakoi.app.ui.BarGroup
@@ -235,8 +236,8 @@ private fun Months(month: YearMonth, rows: List<LedgerTxn>, onClick: () -> Unit)
             Text(name(month.minusMonths(1)), style = MaterialTheme.typography.titleSmallEmphasized, color = c.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Row {
-                Text("Spent −${formatTaka(p.expense)}", style = MaterialTheme.typography.bodyLarge.merge(tabular), modifier = Modifier.weight(1f))
-                Text("Income +${formatTaka(p.income)}", style = MaterialTheme.typography.bodyLarge.merge(tabular), modifier = Modifier.weight(1f))
+                FitText("Spent −${formatTaka(p.expense)}", MaterialTheme.typography.bodyLarge.merge(tabular), modifier = Modifier.weight(1f).padding(end = 8.dp))
+                FitText("Income +${formatTaka(p.income)}", MaterialTheme.typography.bodyLarge.merge(tabular), modifier = Modifier.weight(1f))
             }
         }
     }
@@ -244,14 +245,14 @@ private fun Months(month: YearMonth, rows: List<LedgerTxn>, onClick: () -> Unit)
 
 @Composable
 private fun Figure(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String,
-                   tint: androidx.compose.ui.graphics.Color, note: String?) = Column(modifier) {
+                   tint: androidx.compose.ui.graphics.Color, note: String?) = Column(modifier.padding(end = 12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         ShapeIcon(icon, tint.copy(alpha = 0.16f), tint, 28.dp, 16.dp)
         Spacer(Modifier.size(8.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(6.dp))
-    Text(value, style = MaterialTheme.typography.headlineSmallEmphasized.merge(tabular), maxLines = 1)
+    FitText(value, MaterialTheme.typography.headlineSmallEmphasized.merge(tabular))
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall.merge(tabular), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
 }
 

@@ -2,6 +2,7 @@
 
 package com.takakoi.app.ui.account
 
+import com.takakoi.app.ui.FitText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -136,8 +137,8 @@ private fun BalanceCard(a: LedgerAccount, collapsed: Boolean) {
                     Text(if (card) "You owe" else "Balance", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                     when {
                         card && a.owed == null -> Text("—", style = MaterialTheme.typography.displayMediumEmphasized.copy(fontSize = size.sp, lineHeight = (size * 1.15f).sp))
-                        else -> Text(formatTaka((if (card) a.owed else a.lastBalance) ?: 0).replace("-", "−"), maxLines = 1,
-                            style = MaterialTheme.typography.displayMediumEmphasized.merge(tabular).copy(fontSize = size.sp, lineHeight = (size * 1.15f).sp))
+                        else -> FitText(formatTaka((if (card) a.owed else a.lastBalance) ?: 0).replace("-", "−"),
+                            MaterialTheme.typography.displayMediumEmphasized.merge(tabular).copy(fontSize = size.sp, lineHeight = (size * 1.15f).sp))
                     }
                 }
             }

@@ -2,6 +2,9 @@
 
 package com.takakoi.app.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -165,8 +168,8 @@ fun <T> ConnectedChoice(options: List<Pair<T, String>>, selected: T, onSelect: (
                         .selectable(i == idx, role = Role.RadioButton, onClick = { onSelect(value) }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, color = androidx.compose.ui.graphics.lerp(c.onSurfaceVariant, c.onPrimary, under),
-                        style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    FitText(label, MaterialTheme.typography.labelLarge, androidx.compose.ui.graphics.lerp(c.onSurfaceVariant, c.onPrimary, under),
+                        Modifier.padding(horizontal = 4.dp))
                 }
             }
         }
@@ -186,8 +189,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 @Composable
 fun BigMoney(amount: Long, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.displayMediumEmphasized, color: Color = Color.Unspecified, signed: Boolean = false) {
     val text = if (signed) (if (amount < 0) "−" else "+") + formatTaka(kotlin.math.abs(amount)) else formatTaka(amount).replace("-", "−")
-    Text(text, style = style.merge(tabular), color = color, maxLines = 1)
+    FitText(text, style.merge(tabular), color)
 }
+
+/** One line that shrinks to fit instead of wrapping or cutting: money on a narrow phone or with large text. */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, color: Color = Color.Unspecified, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = color, style = style, maxLines = 1, softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize))
 
 /** Segmented items sit on a visible tonal container in both light and dark. */
 @Composable
@@ -229,10 +238,10 @@ fun BarButton(icon: ImageVector, label: String, seat: Seat, badge: Int = 0, onCl
 
 /**
  * The first button of a [BarGroup] that grows leftwards into a search field on a spring (and back on close).
- * [openWidth] is how wide it gets; the field takes focus once open.
+ * The field takes focus once open.
  */
 @Composable
-fun ExpandingSearch(open: Boolean, query: String, onQuery: (String) -> Unit, onOpen: () -> Unit, hint: String, openWidth: Dp) {
+fun ExpandingSearch(open: Boolean, query: String, onQuery: (String) -> Unit, onOpen: () -> Unit, hint: String, reserve: Dp = 50.dp) {
     val c = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val p by animateFloatAsState(if (open) 1f else 0f, motion.defaultSpatialSpec(), label = "search")
@@ -241,7 +250,14 @@ fun ExpandingSearch(open: Boolean, query: String, onQuery: (String) -> Unit, onO
     val focusManager = LocalFocusManager.current
     LaunchedEffect(open) { if (open) focus.requestFocus() else focusManager.clearFocus() }
     Row(
-        Modifier.width(lerp(48.dp, openWidth, p)).height(44.dp)
+        // Open, it takes all the room the row gives it, less [reserve] for the buttons after it. No screen-size guessing.
+        Modifier.layout { m, c ->
+            val closed = 48.dp.roundToPx()
+            val full = (c.maxWidth - reserve.roundToPx()).coerceAtLeast(closed)
+            val w = (closed + (full - closed) * p).toInt().coerceIn(closed, full)
+            val pl = m.measure(c.copy(minWidth = w, maxWidth = w))
+            layout(w, pl.height) { pl.place(0, 0) }
+        }.height(44.dp)
             .clip(seatShape(Seat.FIRST, 8.dp)).background(c.surfaceContainerHighest)
             .clickable(enabled = !open, role = Role.Button, onClickLabel = "Search", onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically,

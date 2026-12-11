@@ -2,15 +2,19 @@
 
 package com.takakoi.app.ui.txns
 
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.style.TextOverflow
+import com.takakoi.app.ui.FitText
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.background
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.takakoi.app.ui.Seat
 import com.takakoi.app.ui.ExpandingSearch
 import com.takakoi.app.ui.BarButton
 import com.takakoi.app.ui.BarGroup
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedVisibility
@@ -38,13 +42,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +55,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -112,33 +113,42 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
     fun LedgerTxn.matches() = !searching || listOfNotNull(title, merchant, catName[categoryId], accName[accountId]).any { it.contains(q, ignoreCase = true) }
     val rows = txns.map { it.t }.filter { (accountId != null || !it.isSecondSide) && it.shows(show) && it.matches() }
     val t = totals(rows)
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val list = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     val active = listOfNotNull(accountId?.let { accName[it] }, categoryId?.let { catName[it] }).size
 
+    // Our own top bar: a pinned row of actions where the search can take all the room it is given. The big title is
+    // the list's first item, so nothing in the bar has to squeeze around it.
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                // One line, clipped: an open search takes the top row, and the bar's top-row title copy then gets no width.
-                title = { Text("Activity", Modifier.hideWhenSqueezed(), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
-                subtitle = { Text(if (rows.size == 1) "1 transaction" else "${rows.size} transactions", Modifier.hideWhenSqueezed(), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
-                navigationIcon = {
-                    AnimatedVisibility(query != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                        IconButton(onClick = { query = null }) { Icon(Lu.Back, "Close search") }
+            val bg by animateColorAsState(if (scrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface, label = "bar")
+            Row(
+                Modifier.fillMaxWidth().background(bg).statusBarsPadding().height(64.dp).padding(start = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AnimatedVisibility(query != null, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                    IconButton(onClick = { query = null }) { Icon(Lu.Back, "Close search") }
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    androidx.compose.animation.AnimatedVisibility(scrolled && query == null, Modifier.align(Alignment.CenterStart), enter = fadeIn(), exit = fadeOut()) {
+                        Text("Activity", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 12.dp))
                     }
-                },
-                actions = {
-                    val screen = LocalConfiguration.current.screenWidthDp.dp
                     BarGroup {
-                        ExpandingSearch(query != null, query.orEmpty(), { query = it }, { query = "" }, "Search transactions", openWidth = screen - 124.dp)
+                        ExpandingSearch(query != null, query.orEmpty(), { query = it }, { query = "" }, "Search transactions")
                         BarButton(Lu.Filter, "Filter", Seat.LAST, badge = active) { filters = true }
                     }
-                },
-                scrollBehavior = scroll,
-            )
+                }
+            }
         },
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = barPadding())) {
+        LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = barPadding())) {
+            item(key = "title") {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) {
+                    Text("Activity", style = MaterialTheme.typography.displaySmall)
+                    Text(if (rows.size == 1) "1 transaction" else "${rows.size} transactions", style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (!searching) item(key = "month") { MonthSwitcher(month, { month = it }) }
             item(key = "show") {
                 Spacer(Modifier.height(12.dp))
@@ -194,13 +204,7 @@ private fun Stat(modifier: Modifier, label: String, value: String, color: androi
     Card(modifier, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleLargeEmphasized.merge(tabular), color = color, maxLines = 1)
+            FitText(value, MaterialTheme.typography.titleLargeEmphasized.merge(tabular), color)
         }
     }
-}
-
-/** The bar draws a copy of the title beside the actions; with the search open that copy gets a sliver of width. Draw nothing then. */
-private fun Modifier.hideWhenSqueezed() = layout { m, c ->
-    val p = m.measure(c)
-    layout(p.width, p.height) { if (c.maxWidth >= 48.dp.roundToPx()) p.place(0, 0) }
 }
