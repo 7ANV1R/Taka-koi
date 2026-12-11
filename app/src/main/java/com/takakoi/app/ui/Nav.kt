@@ -2,6 +2,8 @@
 
 package com.takakoi.app.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -124,6 +126,16 @@ fun AppNav() {
                 composable<AccountRoute> { AccountScreen(it.toRoute<AccountRoute>().id, nav) }
                 composable<EditRoute> { EditScreen(it.toRoute<EditRoute>().id, nav) }
             }
+        }
+        // Content fades out under the floating bar, so rows don't show through around it. Compose can't blur what's
+        // behind a view without a library, and a soft fade to the background reads cleaner anyway.
+        AnimatedVisibility(dest.isTab(), Modifier.align(Alignment.BottomCenter), enter = fadeIn(fade), exit = fadeOut(fadeFast)) {
+            val bg = MaterialTheme.colorScheme.surface
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.45f to bg.copy(alpha = 0.85f), 1f to bg))
+                    .navigationBarsPadding().height(104.dp),
+            )
         }
         AnimatedVisibility(
             dest.isTab(), Modifier.align(Alignment.BottomCenter),
