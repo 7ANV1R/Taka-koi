@@ -49,6 +49,9 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
         work += baseRows(r, bank, tx, usdRatePoisha)
     }
 
+    linkTransfers(work, edits)
+    markReversals(work)
+
     val finished = work.map { w ->
         val t = w.t.copy(categoryId = categorize(w))
         val e = edits[t.id] ?: return@map t
