@@ -42,6 +42,11 @@ class ParsersTest {
         parse("CITY BANK", "For Tk. 1,020.00 bKash txn in Citytouch, OTP is 2028, validity 2 min. Please don't input this OTP anywhere if the amount doesn't match."),
     )
 
+    @Test fun cityCardOtp() = assertEquals(
+        ParsedSms.Otp(41930, "Foodpanda Bangladesh Limited"),
+        parse("CITY BANK", "For BDT 419.30 transaction at Foodpanda Bangladesh Limited, OTP is 1234 for Card 371**033. Expires in 2 minutes. Don't input OTP if amount doesn't match. Details:16234"),
+    )
+
     @Test fun cityDps() {
         val t = txn("CITY BANK", "Dear Customer,\nYour DPS account XXX1234**004  for Installment Amount BDT 7,000.00 has been closed and fund has been credited to your desired Account.")
         assertEquals(false, t.debit); assertEquals(700000L, t.amount); assertEquals(Channel.DPS, t.channel); assertEquals(null, t.balanceAfter)
