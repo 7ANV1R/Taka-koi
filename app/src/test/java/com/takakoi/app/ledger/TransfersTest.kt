@@ -79,7 +79,8 @@ class TransfersTest {
     @Test fun unlinkSticks() {
         val out = cityOut(0, "25,332", "24,795")
         val t = ledger(out, eblPay(60, "25332.72", "101308.01"), edits = mapOf(out.key to TxnEdit(out.key, unlinked = true)))
-        assertEquals(listOf(EXPENSE, INCOME), t.kinds())
+        assertEquals(listOf(EXPENSE, TRANSFER_IN), t.kinds()) // the card side stays a one-sided bill payment, never income
+        assertTrue(t[1].transferGroupId == t[1].id && t[0].transferGroupId == null)
     }
 
     @Test fun manualLink() {

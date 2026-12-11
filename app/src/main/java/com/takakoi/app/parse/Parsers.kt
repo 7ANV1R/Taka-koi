@@ -5,7 +5,7 @@ import com.takakoi.app.core.ParsedSms
 import com.takakoi.app.core.parseTaka
 
 /** Amount like 25,332 / 25332.72 / 0.91. */
-internal const val AMT = """(\d[\d,]*(?:\.\d{1,2})?)(?![\d])"""
+internal const val AMT = """(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d])"""
 
 internal fun Regex.amount(body: String, group: Int = 1): Long? = find(body)?.groupValues?.get(group)?.let(::parseTaka)
 internal fun Regex.text(body: String, group: Int = 1): String? = find(body)?.groupValues?.get(group)?.trim()

@@ -112,12 +112,12 @@ fun EditScreen(id: String, nav: NavHostController) {
 
             Button(onClick = {
                 scope.launch {
-                    save { it.copy(title = title.trim().ifEmpty { null }, categoryId = categoryId, excluded = excluded) }
+                    save { com.takakoi.app.ui.editFor(it, t, title, categoryId, excluded) }
                     nav.popBackStack()
                 }
             }, Modifier.fillMaxWidth()) { Text("Save") }
 
-            if (transfer) OutlinedButton(onClick = { scope.launch { save { it.copy(unlinked = true, linkWith = null) } } }, Modifier.fillMaxWidth()) {
+            if (transfer) OutlinedButton(onClick = { scope.launch { save { it.copy(unlinked = true, linkWith = null) }; nav.popBackStack() } }, Modifier.fillMaxWidth()) {
                 Text("Not a transfer: unlink")
             } else if (t.kind == TxnKind.EXPENSE || t.kind == TxnKind.INCOME) OutlinedButton(onClick = { linking = true }, Modifier.fillMaxWidth()) {
                 Text("Link as transfer to another account…")
@@ -133,7 +133,7 @@ fun EditScreen(id: String, nav: NavHostController) {
 
     if (linking) LinkSheet(t, onDismiss = { linking = false }) { other ->
         linking = false
-        scope.launch { save { it.copy(unlinked = false, linkWith = other.id) } }
+        scope.launch { save { it.copy(unlinked = false, linkWith = other.id) }; nav.popBackStack() }
     }
 }
 

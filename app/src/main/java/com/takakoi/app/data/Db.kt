@@ -41,6 +41,7 @@ interface LedgerDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertRaw(rows: List<RawSmsEntity>): List<Long>
     @Query("SELECT * FROM raw_sms") suspend fun allRaw(): List<RawSmsEntity>
     @Query("SELECT MAX(date) FROM raw_sms") suspend fun lastSmsDate(): Long?
+    @Query("SELECT COUNT(*) FROM raw_sms") suspend fun rawCount(): Int
 
     @Query("SELECT * FROM txn_edit") suspend fun edits(): List<TxnEditEntity>
     @Upsert suspend fun upsertEdit(e: TxnEditEntity)

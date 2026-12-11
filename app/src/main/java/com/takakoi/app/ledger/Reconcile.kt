@@ -35,16 +35,18 @@ internal fun reconcile(work: MutableList<Work>) {
 
 private fun settle(work: MutableList<Work>, pending: List<IndexedValue<Work>>, change: Long) {
     val children = work.filter { it.p == null }.groupBy { it.t.parentTxnId }
-    val usd = pending.filter { it.value.t.originalCurrency == "USD" }
-    val known = pending.filter { usd.size != 1 || it !in usd }
-        .sumOf { (_, w) -> w.effect() + (children[w.t.id]?.sumOf { it.effect() } ?: 0) }
-    val gap = change - known
+    fun Work.total() = effect() + (children[t.id]?.sumOf { it.effect() } ?: 0)
+    val usd = pending.filter { it.value.t.originalCurrency == "USD" }.singleOrNull()
+    val drop = -(change - pending.filter { it != usd }.sumOf { it.value.total() })
+    // The real taka cost replaces the estimate only when it is near it; otherwise something else moved the balance too.
+    val takeUsd = usd != null && drop > 0 && abs(drop - usd.value.t.amount) <= usd.value.t.amount / 4
+    val gap = if (takeUsd) 0 else -drop - (usd?.value?.total() ?: 0)
     val last = pending.last().value
     val tolerance = if (last.bank == Bank.CITY) 100 else 0 // City states whole taka: amount and balance each round
     when {
-        usd.size == 1 && gap < 0 -> {
-            val (i, w) = usd.single()
-            work[i] = w.copy(t = w.t.copy(amount = -gap, estimated = false))
+        takeUsd -> {
+            val (i, w) = usd!!
+            work[i] = w.copy(t = w.t.copy(amount = drop, estimated = false))
         }
         abs(gap) <= tolerance -> Unit
         gap > 0 && inferTransferIn(work, last, gap) -> Unit

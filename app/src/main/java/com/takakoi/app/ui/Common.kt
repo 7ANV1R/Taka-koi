@@ -73,9 +73,11 @@ data class Totals(val income: Long, val expense: Long) {
 }
 
 /** Only real income and spending: transfers, reversals, unmatched gaps and owner-excluded rows don't count. */
+private val LedgerTxn.isIncome get() = kind == TxnKind.INCOME || (kind == TxnKind.UNMATCHED && !outflow)
+
 fun totals(txns: List<LedgerTxn>) = Totals(
-    income = txns.filter { it.countsInTotals && it.kind == TxnKind.INCOME }.sumOf { it.amount },
-    expense = txns.filter { it.countsInTotals && it.kind != TxnKind.INCOME }.sumOf { it.amount },
+    income = txns.filter { it.countsInTotals && it.isIncome }.sumOf { it.amount },
+    expense = txns.filter { it.countsInTotals && !it.isIncome }.sumOf { it.amount },
 )
 
 private val zone: ZoneId get() = ZoneId.systemDefault()
@@ -203,3 +205,11 @@ fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
         }
     }
 }
+
+/** The edit to save from the Entry screen's fields. */
+fun editFor(base: com.takakoi.app.core.TxnEdit, t: LedgerTxn, title: String, categoryId: String?, excluded: Boolean) =
+    base.copy(
+        title = title.trim().takeIf { it.isNotEmpty() && it != t.title } ?: base.title,
+        categoryId = if (categoryId != t.categoryId) categoryId else base.categoryId,
+        excluded = if (excluded != t.excluded) excluded else base.excluded,
+    )

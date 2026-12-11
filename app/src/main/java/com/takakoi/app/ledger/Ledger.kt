@@ -24,7 +24,7 @@ internal fun accountIdOf(bank: Bank, mask: String?) = if (bank == Bank.EBL) "EBL
  */
 fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: Long = 13000): Ledger {
     val sorted = dedupe(raws.sortedWith(compareBy<RawSms>({ it.date }, { it.key })))
-    val parsed = sorted.mapNotNull { r -> Bank.of(r.sender)?.let { Triple(r, it, parse(r.sender, r.body)) } }
+    val parsed = sorted.mapNotNull { r -> Bank.of(r.sender)?.let { Triple(r, it, runCatching { parse(r.sender, r.body) }.getOrDefault(ParsedSms.Ignore)) } }
     val otps = parsed.filter { it.second == Bank.CITY && it.third is ParsedSms.Otp }
     val usedOtps = HashSet<String>()
 
@@ -49,7 +49,7 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
         work += baseRows(r, bank, tx, usdRatePoisha)
     }
 
-    markReversals(work)
+    markReversals(work, edits)
     linkTransfers(work, edits)
     reconcile(work)
 

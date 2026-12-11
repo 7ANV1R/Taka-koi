@@ -9,7 +9,7 @@ import kotlin.math.abs
 private const val MAX_GAP = 2000L // Tk 20
 private const val WINDOW = 48 * HOUR_MS
 
-private fun Work.isOutCandidate() = p != null && debit && p.channel == Channel.TRANSFER && t.kind == TxnKind.EXPENSE && !t.reversed
+private fun Work.isOutCandidate() = p != null && debit && p.channel == Channel.TRANSFER && (p.counterparty == null || p.ownTarget) && t.kind == TxnKind.EXPENSE && !t.reversed
 private fun Work.isInCandidate() = p != null && !debit && (p.channel == Channel.DEPOSIT || p.channel == Channel.CARD_PAYMENT) && t.kind == TxnKind.INCOME && !t.reversed
 private fun Work.accountName() = if (bank == Bank.EBL) "EBL Card" else bank.label
 
@@ -59,21 +59,32 @@ internal fun linkTransfers(work: MutableList<Work>, edits: Map<String, TxnEdit>)
         if (w.t.id in linked || w.p?.ownTarget != true) continue
         work[i] = w.copy(t = w.t.copy(kind = TxnKind.TRANSFER_OUT, transferGroupId = w.t.id, title = "${w.accountName()} → ${w.p.counterparty ?: "own account"}"))
     }
+
+    // A card bill paid from an account we get no SMS for: still a transfer, never income (the swipes already counted).
+    for (i in work.indices) {
+        val w = work[i]
+        if (w.t.id in linked || w.p?.channel != Channel.CARD_PAYMENT || w.t.reversed) continue
+        work[i] = w.copy(t = w.t.copy(kind = TxnKind.TRANSFER_IN, transferGroupId = w.t.id, title = "Card bill payment"))
+    }
 }
 
 /** Same account, a debit then a credit of the same amount within 30 min: the bank took it back. Both stay visible, neither counts. */
-internal fun markReversals(work: MutableList<Work>) {
+internal fun markReversals(work: MutableList<Work>, edits: Map<String, TxnEdit>) {
+    val unlinked = edits.values.filter { it.unlinked }.map { it.txnId }.toSet()
     val used = HashSet<Int>()
-    val debits = work.indices.filter { work[it].p != null && work[it].debit }.sortedBy { work[it].t.occurredAt }
+    val debits = work.indices.filter { work[it].p != null && work[it].debit && work[it].t.id !in unlinked }.sortedBy { work[it].t.occurredAt }
     for (d in debits) {
         val a = work[d].t
+        val refunds = setOf(a.amount, a.amount + (work[d].p?.fee ?: 0)) // City's refund returns the fee too
         val c = work.indices.filter { i ->
             val b = work[i]
-            i !in used && b.p != null && !b.debit && b.t.accountId == a.accountId && b.t.amount == a.amount &&
+            i !in used && b.p != null && !b.debit && b.p.channel != Channel.RECEIVED && b.t.id !in unlinked &&
+                b.t.accountId == a.accountId && b.t.amount in refunds &&
                 b.t.occurredAt >= a.occurredAt && b.t.occurredAt - a.occurredAt <= 30 * MINUTE
         }.minByOrNull { work[it].t.occurredAt } ?: continue
         used += d; used += c
         work[d] = work[d].copy(t = a.copy(reversed = true))
         work[c] = work[c].copy(t = work[c].t.copy(reversed = true))
+        for (i in work.indices) if (work[i].t.parentTxnId == a.id) work[i] = work[i].copy(t = work[i].t.copy(reversed = true))
     }
 }

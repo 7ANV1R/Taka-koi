@@ -36,11 +36,9 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
             seedCategories()
             val since = dao.lastSmsDate() ?: 0
             val added = dao.insertRaw(sms.readSince(since).map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
-            // Rebuild after new SMS, on first run, or when an app update changed the ledger rules.
-            val stale = prefs.getInt(KEY_LEDGER, 0) != LEDGER_VERSION
-            if (added > 0 || stale || dao.accountsNow().isEmpty()) {
-                rebuild(); prefs.edit().putInt(KEY_LEDGER, LEDGER_VERSION).apply()
-            }
+            // Rebuild until the ledger holds every stored SMS under the current rules. Survives a crash or a killed
+            // receiver between insert and rebuild, and an app update that changed the rules.
+            if (prefs.getString(KEY_BUILT, null) != builtMark()) rebuild()
             added
         } } finally { _syncing.value = false }
     }
@@ -76,7 +74,10 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         val acc = diff(dao.accountsNow().map { it.a }, ledger.accounts, LedgerAccount::id)
         val txn = diff(dao.txnsNow().map { it.t }, ledger.txns, LedgerTxn::id)
         dao.applyLedger(Diff(acc.upserts.map { AccountEntity(it, t) }, acc.deletes), Diff(txn.upserts.map { TxnEntity(it, t) }, txn.deletes))
+        prefs.edit().putString(KEY_BUILT, builtMark(raws.size)).apply()
     }
+
+    private suspend fun builtMark(count: Int? = null) = "$LEDGER_VERSION:${count ?: dao.rawCount()}"
 
     private suspend fun seedCategories() {
         if (dao.categoryCount() > 0) return
@@ -90,8 +91,8 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         private const val KEY_USD = "usd_rate_poisha"
         private const val WEEK = 7 * 24 * 3_600_000L
         /** Bump when buildLedger's rules change, so installed apps rebuild once. */
-        const val LEDGER_VERSION = 2
-        private const val KEY_LEDGER = "ledger_version"
+        const val LEDGER_VERSION = 3
+        private const val KEY_BUILT = "ledger_built"
         val DEFAULT_CATEGORIES = listOf(
             Triple("food", "Food & Dining", false), Triple("groceries", "Groceries", false), Triple("transport", "Transport", false),
             Triple("mobile", "Mobile & Internet", false), Triple("bills", "Bills & Utilities", false), Triple("shopping", "Shopping", false),

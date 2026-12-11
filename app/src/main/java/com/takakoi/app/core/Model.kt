@@ -78,7 +78,7 @@ data class LedgerTxn(
     val outflow: Boolean = false,
 ) {
     val countsInTotals: Boolean
-        get() = kind in setOf(TxnKind.EXPENSE, TxnKind.FEE, TxnKind.INCOME) && !excluded && !reversed
+        get() = kind in setOf(TxnKind.EXPENSE, TxnKind.FEE, TxnKind.INCOME, TxnKind.UNMATCHED) && !excluded && !reversed
 }
 
 data class TxnEdit(
