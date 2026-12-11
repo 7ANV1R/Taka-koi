@@ -1,7 +1,13 @@
 package com.takakoi.app.ledger
 
+import com.takakoi.app.core.Owner
 import com.takakoi.app.core.RawSms
+import com.takakoi.app.core.TxnEdit
 import com.takakoi.app.core.smsKey
+
+/** A made-up owner: tests never carry a real person's number or name. */
+internal val ME = Owner(walletNumbers = setOf("01700001392"), names = setOf("Test Owner", "Owner CityBank"))
+internal fun testLedger(raws: List<RawSms>, edits: Map<String, TxnEdit> = emptyMap()) = buildLedger(raws, edits, owner = ME)
 
 internal const val T0 = 1_780_000_000_000L
 internal const val MIN = 60_000L

@@ -57,7 +57,7 @@ fun PermissionScreen(onGranted: () -> Unit) {
         Text("Taka Koi reads your bank SMS", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
         Text(
-            "It turns SMS from City Bank, StanChart, EBL, Islami Bank and bKash into income, expense and transfer entries. " +
+            "It turns SMS from ${com.takakoi.app.core.Bank.entries.joinToString { it.label }} into income, expense and transfer entries. " +
                 "Only those senders are read, and everything stays on this phone.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )

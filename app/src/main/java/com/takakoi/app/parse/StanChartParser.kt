@@ -14,7 +14,7 @@ internal object StanChartParser {
     private val balance = rx("""available balance is now BDT $AMT""")
     private val mask = rx("""(?:Acc\. ending|Account No\.)\s*x*(\d{4})\b""")
 
-    fun parse(body: String): ParsedSms {
+    fun parse(body: String, owner: Owner): ParsedSms {
         val bal = balance.amount(body)
         val m = mask.text(body)
         withdrawn.amount(body)?.let { return ParsedSms.Txn(debit = true, amount = it, balanceAfter = bal, mask = m, channel = Channel.ATM) }
@@ -25,7 +25,7 @@ internal object StanChartParser {
         }
         nps.find(body)?.let {
             val name = it.groupValues[1].trim()
-            return ParsedSms.Txn(debit = true, amount = parseTaka(it.groupValues[2]), channel = Channel.TRANSFER, counterparty = name, ownTarget = Owner.isOwnPayee(name))
+            return ParsedSms.Txn(debit = true, amount = parseTaka(it.groupValues[2]), channel = Channel.TRANSFER, counterparty = name, ownTarget = owner.isOwnPayee(name))
         }
         return ParsedSms.Ignore
     }

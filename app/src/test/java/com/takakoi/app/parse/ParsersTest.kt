@@ -3,6 +3,8 @@ package com.takakoi.app.parse
 import com.takakoi.app.core.Channel
 import com.takakoi.app.core.ParsedSms
 import com.takakoi.app.core.ParsedSms.Ignore
+import com.takakoi.app.core.Owner
+import com.takakoi.app.ledger.ME
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -81,8 +83,8 @@ class ParsersTest {
     )
 
     @Test fun scNpsOwn() = assertEquals(
-        ParsedSms.Txn(debit = true, amount = 3800000, channel = Channel.TRANSFER, counterparty = "Tanvir CityBank", ownTarget = true),
-        parse("StanChartBD", "Dear Customer,Your NPS transfer request to Tanvir CityBank amount BDT 38,000.00 has been processed successfully."),
+        ParsedSms.Txn(debit = true, amount = 3800000, channel = Channel.TRANSFER, counterparty = "Owner CityBank", ownTarget = true),
+        parse(ME, "StanChartBD", "Dear Customer,Your NPS transfer request to Owner CityBank amount BDT 38,000.00 has been processed successfully."),
     )
 
     @Test fun scNpsOther() {
@@ -142,7 +144,7 @@ class ParsersTest {
 
     @Test fun ibblCellfinOwn() = assertEquals(
         ParsedSms.Txn(debit = true, amount = 28000, channel = Channel.TRANSFER, counterparty = "bKash ••1392", ownTarget = true),
-        parse("IBBL", "CellFin\nSend Money bKash Successful.\nFrom: 1234567896606\nbKash Wallet: 01731101392\nAmount: 280.00"),
+        parse(ME, "IBBL", "CellFin\nSend Money bKash Successful.\nFrom: 1234567896606\nbKash Wallet: 01700001392\nAmount: 280.00"),
     )
 
     @Test fun ibblCellfinOther() {
@@ -195,4 +197,12 @@ class ParsersTest {
     // ---- others
     @Test fun otherSenderIgnored() = assertEquals(Ignore, parse("GP", "Tk 100 recharge successful"))
     @Test fun cityPromoSenderIgnored() = assertEquals(Ignore, parse("CITY BANK.", "Tk. 500 voucher"))
+
+    @Test fun ownWalletNeedsTheOwnerToSayItIsTheirs() {
+        val body = "CellFin\nSend Money bKash Successful.\nFrom: 1234567896606\nbKash Wallet: 01700001392\nAmount: 280.00"
+        assertEquals(false, (parse("IBBL", body, Owner()) as ParsedSms.Txn).ownTarget)
+        assertEquals(true, (parse(ME, "IBBL", body) as ParsedSms.Txn).ownTarget)
+    }
+
+    private fun parse(owner: Owner, sender: String, body: String) = parse(sender, body, owner)
 }

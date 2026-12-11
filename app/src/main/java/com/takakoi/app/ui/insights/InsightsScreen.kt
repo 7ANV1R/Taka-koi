@@ -270,7 +270,7 @@ private fun CategoryMeter(id: String?, name: String, amount: Long, total: Long, 
     ) { Text(name, style = MaterialTheme.typography.titleMediumEmphasized) }
 }
 
-/** Two parts of one whole: paid from banks/bKash vs swiped on the card. */
+/** Two parts of one whole: paid from banks and wallets vs swiped on a credit card. */
 @Composable
 private fun SourceSplit(bank: Long, card: Long) {
     val total = (bank + card).coerceAtLeast(1)
@@ -283,7 +283,7 @@ private fun SourceSplit(bank: Long, card: Long) {
     }
     Spacer(Modifier.height(14.dp))
     Row {
-        Legend(Modifier.weight(1f), bankColor, "Bank & bKash", bank, total)
+        Legend(Modifier.weight(1f), bankColor, "Banks & wallets", bank, total)
         Legend(Modifier.weight(1f), cardColor, "Credit card", card, total)
     }
 }

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReconcileTest {
-    private fun ledger(vararg raws: com.takakoi.app.core.RawSms) = buildLedger(raws.toList(), emptyMap())
+    private fun ledger(vararg raws: com.takakoi.app.core.RawSms) = testLedger(raws.toList(), emptyMap())
 
     @Test fun usdFromBalanceDrop() {
         val t = ledger(ibblIn(0, "1000", "2302.32"), ibblBuy(10, "3.18", "USD", "NAME-CHEAP.COM* X", "1885.34")).txns
@@ -86,7 +86,7 @@ class ReconcileTest {
     }
 
     @Test fun oneSidedTransferInferredFromBalance() {
-        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), cellfin(10, "140.00", "01731101392"), bkashPay(20, "50.00", "DTCA", "189.50")).txns
+        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), cellfin(10, "140.00", "01700001392"), bkashPay(20, "50.00", "DTCA", "189.50")).txns
         val inferred = t.single { it.kind == TxnKind.TRANSFER_IN }
         assertEquals("BKASH:main", inferred.accountId); assertEquals(14000L, inferred.amount)
         assertEquals(t.single { it.kind == TxnKind.TRANSFER_OUT }.transferGroupId, inferred.transferGroupId)
@@ -95,7 +95,7 @@ class ReconcileTest {
 
     @Test fun inferredWhenSenderSmsArrivesLate() {
         // real: bKash balance SMS 19:04, CellFin SMS 19:05
-        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), bkashPay(20, "50.00", "DTCA", "189.50"), cellfin(21, "140.00", "01731101392")).txns
+        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), bkashPay(20, "50.00", "DTCA", "189.50"), cellfin(21, "140.00", "01700001392")).txns
         assertEquals(14000L, t.single { it.kind == TxnKind.TRANSFER_IN }.amount)
         assertTrue(t.none { it.kind == TxnKind.UNMATCHED })
     }

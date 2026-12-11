@@ -63,14 +63,16 @@ private fun settle(work: MutableList<Work>, pending: List<IndexedValue<Work>>, c
     }
 }
 
-/** An own transfer sent with no SMS from the receiving side (CellFin → bKash) shows up here as unexplained money in. */
+/** An own transfer sent with no SMS from the receiving side (bank → own wallet) shows up here as unexplained money in. */
 private fun inferTransferIn(work: MutableList<Work>, checkpoint: Work, gap: Long): Boolean {
     val here = checkpoint.t
     val received = work.filter { it.t.kind == TxnKind.TRANSFER_IN }.mapNotNull { it.t.transferGroupId }.toSet()
     val out = work.filter { w ->
         val p = w.p ?: return@filter false
         val t = w.t
-        val target = if (p.counterparty?.startsWith("bKash", ignoreCase = true) == true) here.accountId == "${Bank.BKASH}:main" else true
+        // A send that names a wallet ("bKash ••1392") can only land in that wallet's account.
+        val wallet = Bank.entries.firstOrNull { it.kind == com.takakoi.app.core.AccountKind.WALLET && p.counterparty?.startsWith(it.label, ignoreCase = true) == true }
+        val target = wallet == null || here.accountId == accountIdOf(wallet, null)
         t.kind == TxnKind.TRANSFER_OUT && p.ownTarget && t.transferGroupId !in received && t.accountId != here.accountId && target &&
             t.occurredAt - here.occurredAt <= 30 * MINUTE && here.occurredAt - t.occurredAt <= 48 * HOUR_MS && abs(t.amount - gap) <= 2000
     }.maxByOrNull { it.t.occurredAt } ?: return false

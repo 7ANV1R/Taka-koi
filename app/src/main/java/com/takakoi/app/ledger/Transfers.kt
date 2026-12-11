@@ -11,7 +11,7 @@ private const val WINDOW = 48 * HOUR_MS
 
 private fun Work.isOutCandidate() = p != null && debit && p.channel == Channel.TRANSFER && (p.counterparty == null || p.ownTarget) && t.kind == TxnKind.EXPENSE && !t.reversed
 private fun Work.isInCandidate() = p != null && !debit && (p.channel == Channel.DEPOSIT || p.channel == Channel.CARD_PAYMENT) && t.kind == TxnKind.INCOME && !t.reversed
-private fun Work.accountName() = if (bank == Bank.EBL) "EBL Card" else bank.label
+private fun Work.accountName() = bank.label
 
 /** Joins own-account transfers. Manual links first, then closest-in-time auto pairs, then one-sided own transfers. */
 internal fun linkTransfers(work: MutableList<Work>, edits: Map<String, TxnEdit>) {

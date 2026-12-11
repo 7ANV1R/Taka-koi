@@ -93,6 +93,8 @@ fun SettingsScreen(nav: NavHostController) {
                     ) { Text(c.name, style = MaterialTheme.typography.titleMediumEmphasized) }
                 }
             }
+            item(key = "you-title") { SectionTitle("You") }
+            item(key = "you") { OwnerCard() }
             item(key = "usd-title") { SectionTitle("Currency") }
             item(key = "usd") { UsdRate() }
         }
@@ -121,6 +123,31 @@ private fun UsdRate() {
                     isError = valid == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 FilledTonalButton(onClick = { valid?.let { scope.launch { repo.setUsdRate(it) } } }, enabled = valid != null && valid != rate) { Text("Save") }
             }
+        }
+    }
+}
+
+/** Your own wallet numbers and names, so money you move between your accounts counts as a transfer, not spending. */
+@Composable
+private fun OwnerCard() {
+    val repo = rememberRepo()
+    val scope = rememberCoroutineScope()
+    val owner by repo.owner.collectAsStateWithLifecycle()
+    var wallets by remember(owner) { mutableStateOf(owner.walletNumbers.joinToString(", ")) }
+    var names by remember(owner) { mutableStateOf(owner.names.joinToString(", ")) }
+    fun split(s: String) = s.split(',').map(String::trim).filter(String::isNotEmpty).toSet()
+    val next = com.takakoi.app.core.Owner(split(wallets), split(names))
+    Card(Modifier.fillMaxWidth().padding(horizontal = screenPad), shape = MaterialTheme.shapes.extraLarge) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Money sent to these counts as a transfer, not spending.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(wallets, { wallets = it }, Modifier.fillMaxWidth(), label = { Text("Your wallet numbers") },
+                supportingText = { Text("Comma separated") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            OutlinedTextField(names, { names = it }, Modifier.fillMaxWidth(), label = { Text("Your names as banks show them") },
+                supportingText = { Text("Comma separated") }, singleLine = true)
+            FilledTonalButton(onClick = { scope.launch { repo.setOwner(next) } }, enabled = next != owner,
+                modifier = Modifier.align(Alignment.End)) { Text("Save") }
         }
     }
 }

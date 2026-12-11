@@ -1,9 +1,11 @@
 package com.takakoi.app.core
 
-// ponytail: owner's own identifiers hardcoded for v1; move to a settings screen when a second user exists.
-object Owner {
-    const val BKASH = "01731101392"
-    val ownPayeeNames = setOf("md tanvirul islam", "tanvir citybank")
-    fun isOwnPayee(name: String) = name.trim().lowercase() in ownPayeeNames
-    fun isOwnBkash(maskedNumber: String) = maskedNumber.takeLast(4) == BKASH.takeLast(4)
+/**
+ * Who "you" are, so money moving between your own accounts is spotted. Set by the owner in Settings;
+ * nothing personal lives in code.
+ */
+data class Owner(val walletNumbers: Set<String> = emptySet(), val names: Set<String> = emptySet()) {
+    fun isOwnPayee(name: String) = names.any { it.trim().equals(name.trim(), ignoreCase = true) }
+    /** Banks show only the last digits of a wallet number. */
+    fun isOwnWallet(maskedNumber: String) = walletNumbers.any { it.length >= 4 && it.takeLast(4) == maskedNumber.takeLast(4) }
 }

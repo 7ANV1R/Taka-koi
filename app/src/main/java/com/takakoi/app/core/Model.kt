@@ -1,11 +1,12 @@
 package com.takakoi.app.core
 
-enum class Bank(val senders: Set<String>, val label: String) {
-    CITY(setOf("CITY BANK"), "City Bank"),
-    STANCHART(setOf("StanChartBD"), "StanChart"),
-    EBL(setOf("EBL"), "EBL Card"),
-    IBBL(setOf("IBBL", "IslamiBank"), "Islami Bank"),
-    BKASH(setOf("bKash"), "bKash");
+/** Every supported SMS sender. Adding one (Nagad, Rocket, …) is an entry here plus its parser; nothing else names a bank. */
+enum class Bank(val senders: Set<String>, val label: String, val kind: AccountKind) {
+    CITY(setOf("CITY BANK"), "City Bank", AccountKind.BANK),
+    STANCHART(setOf("StanChartBD"), "StanChart", AccountKind.BANK),
+    EBL(setOf("EBL"), "EBL Card", AccountKind.CREDIT_CARD),
+    IBBL(setOf("IBBL", "IslamiBank"), "Islami Bank", AccountKind.BANK),
+    BKASH(setOf("bKash"), "bKash", AccountKind.WALLET);
 
     companion object {
         val allSenders: Set<String> = entries.flatMap { it.senders }.toSet()

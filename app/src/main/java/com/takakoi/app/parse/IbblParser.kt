@@ -15,7 +15,7 @@ internal object IbblParser {
     private val cellfin = rx("""Send Money bKash Successful.*?bKash Wallet:\s*\S*?(\d{4})\b.*?Amount:\s*$AMT""")
     private val balanceOnly = rx("""Balance is $AMT""")
 
-    fun parse(body: String): ParsedSms {
+    fun parse(body: String, owner: Owner): ParsedSms {
         purchased.find(body)?.let {
             val (amt, cur, merchant) = it.destructured
             return ParsedSms.Txn(
@@ -32,7 +32,7 @@ internal object IbblParser {
         cellfin.find(body)?.let {
             val (last4, amt) = it.destructured
             return ParsedSms.Txn(debit = true, amount = parseTaka(amt), channel = Channel.TRANSFER,
-                counterparty = "bKash ••$last4", ownTarget = Owner.isOwnBkash(last4))
+                counterparty = "bKash ••$last4", ownTarget = owner.isOwnWallet(last4))
         }
         balanceOnly.amount(body)?.let { return ParsedSms.BalanceOnly(it) }
         return ParsedSms.Ignore

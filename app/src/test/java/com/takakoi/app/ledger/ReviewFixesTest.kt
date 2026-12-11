@@ -12,7 +12,7 @@ import org.junit.Test
 
 /** Pins the findings from the final whole-branch review. */
 class ReviewFixesTest {
-    private fun ledger(vararg raws: RawSms, edits: Map<String, TxnEdit> = emptyMap()) = buildLedger(raws.toList(), edits).txns
+    private fun ledger(vararg raws: RawSms, edits: Map<String, TxnEdit> = emptyMap()) = testLedger(raws.toList(), edits).txns
 
     // 1. A whole amount followed by a comma must not crash the rebuild.
     @Test fun trailingCommaAmountParses() {

@@ -3,6 +3,7 @@ package com.takakoi.app.data
 import android.content.SharedPreferences
 import com.takakoi.app.core.LedgerAccount
 import com.takakoi.app.core.LedgerTxn
+import com.takakoi.app.core.Owner
 import com.takakoi.app.core.RawSms
 import com.takakoi.app.core.TxnEdit
 import com.takakoi.app.ledger.buildLedger
@@ -17,6 +18,8 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
     private val dao = db.dao()
     private val lock = Mutex()
     private val _usdRate = MutableStateFlow(prefs.getLong(KEY_USD, 13000))
+    private val _owner = MutableStateFlow(Owner(prefs.set(KEY_WALLETS), prefs.set(KEY_NAMES)))
+    val owner = _owner.asStateFlow()
     val usdRate = _usdRate.asStateFlow()
     private val _syncing = MutableStateFlow(false)
     val syncing = _syncing.asStateFlow()
@@ -56,6 +59,14 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         withContext(Dispatchers.IO) { dao.upsertEdit(TxnEditEntity(e, now())); rebuild() }
     }
 
+    /** Your own wallet numbers and names: changing them re-reads every transfer. */
+    suspend fun setOwner(owner: Owner) = lock.withLock {
+        withContext(Dispatchers.IO) {
+            prefs.edit().putStringSet(KEY_WALLETS, owner.walletNumbers).putStringSet(KEY_NAMES, owner.names).apply()
+            _owner.value = owner; rebuild()
+        }
+    }
+
     suspend fun setUsdRate(poisha: Long) = lock.withLock {
         withContext(Dispatchers.IO) { prefs.edit().putLong(KEY_USD, poisha).apply(); _usdRate.value = poisha; rebuild() }
     }
@@ -69,7 +80,7 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
     private suspend fun rebuild() {
         val raws = dao.allRaw().map { RawSms(it.key, it.sender, it.date, it.body) }
         val edits = dao.edits().associate { it.e.txnId to it.e }
-        val ledger = buildLedger(raws, edits, _usdRate.value)
+        val ledger = buildLedger(raws, edits, _usdRate.value, _owner.value)
         val t = now()
         val acc = diff(dao.accountsNow().map { it.a }, ledger.accounts, LedgerAccount::id)
         val txn = diff(dao.txnsNow().map { it.t }, ledger.txns, LedgerTxn::id)
@@ -91,7 +102,10 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         private const val KEY_USD = "usd_rate_poisha"
         private const val WEEK = 7 * 24 * 3_600_000L
         /** Bump when buildLedger's rules change, so installed apps rebuild once. */
-        const val LEDGER_VERSION = 4
+        const val LEDGER_VERSION = 5
+        private const val KEY_WALLETS = "owner_wallets"
+        private const val KEY_NAMES = "owner_names"
+        private fun SharedPreferences.set(key: String) = getStringSet(key, emptySet())!!.toSet()
         private const val KEY_BUILT = "ledger_built"
         val DEFAULT_CATEGORIES = listOf(
             Triple("food", "Food & Dining", false), Triple("groceries", "Groceries", false), Triple("transport", "Transport", false),

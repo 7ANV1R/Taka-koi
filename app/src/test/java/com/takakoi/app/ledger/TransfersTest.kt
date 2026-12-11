@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TransfersTest {
-    private fun ledger(vararg raws: com.takakoi.app.core.RawSms, edits: Map<String, TxnEdit> = emptyMap()) = buildLedger(raws.toList(), edits).txns
+    private fun ledger(vararg raws: com.takakoi.app.core.RawSms, edits: Map<String, TxnEdit> = emptyMap()) = testLedger(raws.toList(), edits).txns
     private fun List<LedgerTxn>.kinds() = map { it.kind }
     private fun assertPaired(a: LedgerTxn, b: LedgerTxn) {
         assertEquals(TRANSFER_OUT, a.kind); assertEquals(TRANSFER_IN, b.kind)
@@ -35,19 +35,19 @@ class TransfersTest {
     }
 
     @Test fun stanchartNpsToCity() {
-        val t = ledger(scNps(0, "Tanvir CityBank", "38,000.00"), cityIn(1, "38,000", "38,107"))
+        val t = ledger(scNps(0, "Owner CityBank", "38,000.00"), cityIn(1, "38,000", "38,107"))
         assertPaired(t[0], t[1])
     }
 
     @Test fun transferGapBecomesFee() {
-        val t = ledger(scNps(0, "Md Tanvirul Islam", "5,000.00"), ibblIn(2, "4990", "6463.37"))
+        val t = ledger(scNps(0, "Test Owner", "5,000.00"), ibblIn(2, "4990", "6463.37"))
         val out = t.single { it.kind == TRANSFER_OUT }
         val fee = t.single { it.kind == TxnKind.FEE }
         assertEquals(499000L, out.amount); assertEquals(1000L, fee.amount); assertEquals(out.id, fee.parentTxnId)
     }
 
     @Test fun cellfinOwnWalletOneSided() {
-        val t = ledger(cellfin(0, "140.00", "01731101392")).single()
+        val t = ledger(cellfin(0, "140.00", "01700001392")).single()
         assertEquals(TRANSFER_OUT, t.kind); assertFalse(t.countsInTotals)
     }
 
