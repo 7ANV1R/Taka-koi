@@ -1,0 +1,91 @@
+package com.takakoi.app.core
+
+enum class Bank(val senders: Set<String>, val label: String) {
+    CITY(setOf("CITY BANK"), "City Bank"),
+    STANCHART(setOf("StanChartBD"), "StanChart"),
+    EBL(setOf("EBL"), "EBL Card"),
+    IBBL(setOf("IBBL", "IslamiBank"), "Islami Bank"),
+    BKASH(setOf("bKash"), "bKash");
+
+    companion object {
+        val allSenders: Set<String> = entries.flatMap { it.senders }.toSet()
+        fun of(sender: String): Bank? = entries.firstOrNull { sender in it.senders }
+    }
+}
+
+/** key = sha256("$sender|$date|$body") hex. */
+data class RawSms(val key: String, val sender: String, val date: Long, val body: String)
+
+enum class Channel { PURCHASE, ATM, TRANSFER, DEPOSIT, CARD_PAYMENT, BANK_CHARGE, PAYMENT, RECEIVED, LOAN, DPS }
+
+sealed interface ParsedSms {
+    /** amount and fee in poisha of [currency]; balanceAfter in BDT poisha. */
+    data class Txn(
+        val debit: Boolean,
+        val amount: Long,
+        val currency: String = "BDT",
+        val balanceAfter: Long? = null,
+        val mask: String? = null,
+        val merchant: String? = null,
+        val channel: Channel,
+        val fee: Long = 0,
+        val counterparty: String? = null,
+        val ownTarget: Boolean = false,
+    ) : ParsedSms
+
+    data class Otp(val amount: Long, val merchant: String) : ParsedSms
+    data class CardBill(val mask: String, val totalDue: Long, val minDue: Long, val dueDate: String) : ParsedSms
+    data class BalanceOnly(val balance: Long) : ParsedSms
+    data object Ignore : ParsedSms
+}
+
+enum class AccountKind { BANK, CREDIT_CARD, WALLET }
+enum class TxnKind { EXPENSE, INCOME, TRANSFER_OUT, TRANSFER_IN, FEE, UNMATCHED }
+
+data class LedgerAccount(
+    val id: String,
+    val bank: Bank,
+    val mask: String?,
+    val kind: AccountKind,
+    val name: String,
+    val lastBalance: Long?,
+    val lastBalanceAt: Long?,
+    val totalDue: Long? = null,
+    val minDue: Long? = null,
+    val dueDate: String? = null,
+)
+
+data class LedgerTxn(
+    val id: String,
+    val accountId: String,
+    val smsKey: String?,
+    val kind: TxnKind,
+    val amount: Long,
+    val originalAmount: Long?,
+    val originalCurrency: String?,
+    val estimated: Boolean,
+    val balanceAfter: Long?,
+    val occurredAt: Long,
+    val title: String,
+    val merchant: String?,
+    val categoryId: String?,
+    val transferGroupId: String?,
+    val parentTxnId: String?,
+    val excluded: Boolean,
+    val reversed: Boolean,
+    val smsBody: String?,
+) {
+    val countsInTotals: Boolean
+        get() = kind in setOf(TxnKind.EXPENSE, TxnKind.FEE, TxnKind.INCOME) && !excluded && !reversed
+}
+
+data class TxnEdit(
+    val txnId: String,
+    val title: String? = null,
+    val categoryId: String? = null,
+    val excluded: Boolean? = null,
+    val unlinked: Boolean = false,
+    val linkWith: String? = null,
+)
+
+data class Ledger(val accounts: List<LedgerAccount>, val txns: List<LedgerTxn>)
