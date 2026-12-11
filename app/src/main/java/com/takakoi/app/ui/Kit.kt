@@ -193,7 +193,7 @@ fun BigMoney(amount: Long, style: androidx.compose.ui.text.TextStyle = MaterialT
 @Composable
 fun segColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
 
-/** Where a button sits in a connected group: outer corners round, inner corners tight. */
+/** Where a button sits in a connected group: outer sides fully round, sides that touch a neighbour stay tight. */
 enum class Seat { ALONE, FIRST, MIDDLE, LAST }
 
 @Composable
@@ -208,7 +208,7 @@ private fun seatShape(seat: Seat, inner: Dp, outer: Dp = 22.dp): Shape {
 fun BarGroup(content: @Composable RowScope.() -> Unit) =
     Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 
-/** One button of a [BarGroup]. Pressed, it widens on a spring and its tight corners go round. */
+/** One button of a [BarGroup]. Pressed, it widens on a spring; the sides touching a neighbour soften a little, never fully round. */
 @Composable
 fun BarButton(icon: ImageVector, label: String, seat: Seat, badge: Int = 0, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -216,7 +216,7 @@ fun BarButton(icon: ImageVector, label: String, seat: Seat, badge: Int = 0, onCl
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val w by animateDpAsState(if (pressed) 58.dp else 48.dp, motion.fastSpatialSpec(), label = "press width")
-    val inner by animateDpAsState(if (pressed) 22.dp else 6.dp, motion.fastSpatialSpec(), label = "press corner")
+    val inner by animateDpAsState(if (pressed) 12.dp else 8.dp, motion.fastSpatialSpec(), label = "press corner")
     val bg by animateColorAsState(if (pressed) c.secondaryContainer else c.surfaceContainerHighest, motion.fastEffectsSpec(), label = "press colour")
     Box(
         Modifier.width(w).height(44.dp).clip(seatShape(seat, inner)).background(bg)
@@ -242,7 +242,7 @@ fun ExpandingSearch(open: Boolean, query: String, onQuery: (String) -> Unit, onO
     LaunchedEffect(open) { if (open) focus.requestFocus() else focusManager.clearFocus() }
     Row(
         Modifier.width(lerp(48.dp, openWidth, p)).height(44.dp)
-            .clip(seatShape(Seat.FIRST, lerp(6.dp, 22.dp, f))).background(c.surfaceContainerHighest)
+            .clip(seatShape(Seat.FIRST, 8.dp)).background(c.surfaceContainerHighest)
             .clickable(enabled = !open, role = Role.Button, onClickLabel = "Search", onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically,
     ) {

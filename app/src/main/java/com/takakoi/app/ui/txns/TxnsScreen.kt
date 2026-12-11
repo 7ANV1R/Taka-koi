@@ -2,6 +2,8 @@
 
 package com.takakoi.app.ui.txns
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
 import com.takakoi.app.ui.Seat
 import com.takakoi.app.ui.ExpandingSearch
 import com.takakoi.app.ui.BarButton
@@ -117,7 +119,9 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("Activity") }, subtitle = { Text(if (rows.size == 1) "1 transaction" else "${rows.size} transactions") },
+                // One line, clipped: an open search takes the top row, and the bar's top-row title copy then gets no width.
+                title = { Text("Activity", Modifier.hideWhenSqueezed(), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
+                subtitle = { Text(if (rows.size == 1) "1 transaction" else "${rows.size} transactions", Modifier.hideWhenSqueezed(), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
                 navigationIcon = {
                     AnimatedVisibility(query != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                         IconButton(onClick = { query = null }) { Icon(Lu.Back, "Close search") }
@@ -193,4 +197,10 @@ private fun Stat(modifier: Modifier, label: String, value: String, color: androi
             Text(value, style = MaterialTheme.typography.titleLargeEmphasized.merge(tabular), color = color, maxLines = 1)
         }
     }
+}
+
+/** The bar draws a copy of the title beside the actions; with the search open that copy gets a sliver of width. Draw nothing then. */
+private fun Modifier.hideWhenSqueezed() = layout { m, c ->
+    val p = m.measure(c)
+    layout(p.width, p.height) { if (c.maxWidth >= 48.dp.roundToPx()) p.place(0, 0) }
 }
