@@ -221,7 +221,7 @@ private fun MonthTile(
     Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(18.dp)) {
-            ShapeIcon(icon, if (label == "Spent") MaterialShapes.Cookie4Sided else MaterialShapes.Clover4Leaf, tint.copy(alpha = 0.18f), tint, 40.dp, 20.dp)
+            ShapeIcon(icon, tint.copy(alpha = 0.18f), tint, 40.dp, 20.dp)
             Spacer(Modifier.height(12.dp))
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.headlineSmallEmphasized.merge(tabular), maxLines = 1)
@@ -238,7 +238,7 @@ private fun AccountRow(a: LedgerAccount, index: Int, count: Int, onClick: () -> 
         modifier = Modifier.padding(horizontal = screenPad).padding(bottom = if (index < count - 1) segmentGap else 0.dp),
         shapes = ListItemDefaults.segmentedShapes(index, count),
         colors = com.takakoi.app.ui.segColors(),
-        leadingContent = { ShapeIcon(accountIcon(a.kind), MaterialShapes.Cookie9Sided, accent.copy(alpha = 0.18f), accent, 48.dp, 24.dp) },
+        leadingContent = { ShapeIcon(accountIcon(a.kind), accent.copy(alpha = 0.18f), accent, 48.dp, 24.dp) },
         supportingContent = { Text(listOfNotNull(a.mask?.let { "•• $it" }, a.lastBalanceAt?.let(::stamp)).joinToString(" · "), maxLines = 1) },
         trailingContent = { Text(a.lastBalance?.let(::formatTaka) ?: "—", style = MaterialTheme.typography.titleMediumEmphasized.merge(tabular)) },
     ) { Text(a.name, style = MaterialTheme.typography.titleMediumEmphasized) }
@@ -254,7 +254,7 @@ private fun CardPanel(a: LedgerAccount, spentThisMonth: Long, onClick: () -> Uni
         colors = CardDefaults.cardColors(containerColor = c.surfaceContainerHigh)) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ShapeIcon(accountIcon(a.kind), MaterialShapes.Cookie9Sided, a.bank.accent().copy(alpha = 0.18f), a.bank.accent(), 48.dp, 24.dp)
+                ShapeIcon(accountIcon(a.kind), a.bank.accent().copy(alpha = 0.18f), a.bank.accent(), 48.dp, 24.dp)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(a.name, style = MaterialTheme.typography.titleMediumEmphasized)
                     a.mask?.let { Text("•• $it", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }

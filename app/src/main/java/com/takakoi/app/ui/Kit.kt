@@ -23,12 +23,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,39 +39,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.RoundedPolygon
 import com.takakoi.app.core.LedgerTxn
 import com.takakoi.app.core.TxnKind
 import com.takakoi.app.core.formatTaka
 import java.time.YearMonth
 
-/** An icon inside one of the M3 Expressive shapes. */
+/** An icon in a tonal circle. Lists stay calm; expressive shapes are kept for hero moments only. */
 @Composable
-fun ShapeIcon(icon: ImageVector, shape: RoundedPolygon, container: Color, tint: Color, size: Dp = 44.dp, iconSize: Dp = 22.dp) {
-    Box(Modifier.size(size).background(container, shape.toShape()), contentAlignment = Alignment.Center) {
+fun ShapeIcon(icon: ImageVector, container: Color, tint: Color, size: Dp = 44.dp, iconSize: Dp = 22.dp) {
+    Box(Modifier.size(size).background(container, CircleShape), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize))
     }
-}
-
-/** Each category keeps one shape everywhere, so it reads at a glance. */
-fun categoryShape(id: String?): RoundedPolygon = when (id) {
-    "food" -> MaterialShapes.Cookie6Sided
-    "groceries" -> MaterialShapes.Clover4Leaf
-    "transport" -> MaterialShapes.Pill
-    "mobile" -> MaterialShapes.Square
-    "bills" -> MaterialShapes.Sunny
-    "shopping" -> MaterialShapes.Bun
-    "health" -> MaterialShapes.Heart
-    "subscriptions" -> MaterialShapes.Gem
-    "cash" -> MaterialShapes.Cookie4Sided
-    "loan" -> MaterialShapes.Arch
-    "fee" -> MaterialShapes.Pentagon
-    "send" -> MaterialShapes.Slanted
-    "salary" -> MaterialShapes.Cookie9Sided
-    "received" -> MaterialShapes.Flower
-    "refund" -> MaterialShapes.Clover8Leaf
-    "savings" -> MaterialShapes.Puffy
-    else -> MaterialShapes.Circle
 }
 
 private val isDark @Composable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -94,7 +70,7 @@ fun categoryColor(id: String?): Color {
 @Composable
 fun CategoryIcon(id: String?, size: Dp = 44.dp) {
     val c = categoryColor(id)
-    ShapeIcon(categoryIcon(id), categoryShape(id), c.copy(alpha = if (isDark) 0.26f else 0.16f), c, size, size / 2)
+    ShapeIcon(categoryIcon(id), c.copy(alpha = if (isDark) 0.26f else 0.16f), c, size, size / 2)
 }
 
 /** Space between items of one segmented group, and around groups. */
@@ -112,7 +88,7 @@ fun TxnRow(t: LedgerTxn, categoryName: String?, accountName: String?, index: Int
         shapes = ListItemDefaults.segmentedShapes(index, count),
         colors = com.takakoi.app.ui.segColors(),
         leadingContent = {
-            if (transfer) ShapeIcon(Icons.AutoMirrored.Rounded.CompareArrows, MaterialShapes.Cookie7Sided,
+            if (transfer) ShapeIcon(Icons.AutoMirrored.Rounded.CompareArrows,
                 MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
             else CategoryIcon(t.categoryId)
         },

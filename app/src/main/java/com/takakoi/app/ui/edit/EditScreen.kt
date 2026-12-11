@@ -33,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -104,7 +103,7 @@ fun EditScreen(id: String, nav: NavHostController) {
             Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (transfer) ShapeIcon(Icons.AutoMirrored.Rounded.CompareArrows, MaterialShapes.Cookie7Sided,
+                    if (transfer) ShapeIcon(Icons.AutoMirrored.Rounded.CompareArrows,
                         MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, 88.dp, 40.dp)
                     else CategoryIcon(categoryId, 88.dp)
                     Spacer(Modifier.height(16.dp))

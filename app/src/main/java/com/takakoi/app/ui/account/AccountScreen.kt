@@ -18,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -81,7 +80,7 @@ fun AccountScreen(id: String, nav: NavHostController) {
                 Card(Modifier.fillMaxWidth().padding(horizontal = screenPad).padding(bottom = 16.dp), shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.14f))) {
                     Column(Modifier.padding(24.dp)) {
-                        ShapeIcon(accountIcon(a.kind), MaterialShapes.Cookie9Sided, accent.copy(alpha = 0.22f), accent, 56.dp, 28.dp)
+                        ShapeIcon(accountIcon(a.kind), accent.copy(alpha = 0.22f), accent, 56.dp, 28.dp)
                         Spacer(Modifier.height(16.dp))
                         Text(if (card) "You owe" else "Balance", style = MaterialTheme.typography.titleMediumEmphasized)
                         BigMoney(if (card) a.owed ?: 0 else a.lastBalance ?: 0)
