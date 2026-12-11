@@ -59,7 +59,7 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
         t.copy(title = e.title ?: t.title, categoryId = e.categoryId ?: t.categoryId, excluded = e.excluded ?: t.excluded)
     }.sortedWith(compareBy({ it.occurredAt }, { it.id }))
 
-    val bills = parsed.mapNotNull { it.third as? ParsedSms.CardBill }
+    val bills = parsed.mapNotNull { (r, _, p) -> (p as? ParsedSms.CardBill)?.let { r.date to it } }
     return Ledger(accounts(work, bills), finished)
 }
 
@@ -114,17 +114,19 @@ private fun label(tx: ParsedSms.Txn) = when (tx.channel) {
     Channel.DPS -> "DPS Closed"
 }
 
-private fun accounts(work: List<Work>, bills: List<ParsedSms.CardBill>): List<LedgerAccount> =
+private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill>>): List<LedgerAccount> =
     work.filter { it.p != null }.groupBy { it.t.accountId }.map { (id, ws) ->
         val bank = ws.first().bank
         val mask = ws.mapNotNull { it.p?.mask }.lastOrNull()
         val last = ws.filter { it.t.balanceAfter != null }.maxWithOrNull(compareBy({ it.t.occurredAt }, { it.t.id }))
-        val bill = if (bank == Bank.EBL) bills.lastOrNull { it.mask == mask } else null
+        val (billAt, bill) = (if (bank == Bank.EBL) bills.lastOrNull { it.second.mask == mask } else null) ?: (0L to null)
+        // What's still owed: the statement's due minus card payments that arrived after it.
+        val paid = ws.filter { it.p?.channel == Channel.CARD_PAYMENT && it.t.occurredAt > billAt }.sumOf { it.t.amount }
         LedgerAccount(
             id = id, bank = bank, mask = mask,
             kind = when (bank) { Bank.EBL -> AccountKind.CREDIT_CARD; Bank.BKASH -> AccountKind.WALLET; else -> AccountKind.BANK },
             name = if (bank == Bank.EBL) "EBL Card" else bank.label,
             lastBalance = last?.t?.balanceAfter, lastBalanceAt = last?.t?.occurredAt,
-            totalDue = bill?.totalDue, minDue = bill?.minDue, dueDate = bill?.dueDate,
+            totalDue = bill?.let { maxOf(0, it.totalDue - paid) }, minDue = bill?.let { maxOf(0, it.minDue - paid) }, dueDate = bill?.dueDate,
         )
     }.sortedBy { it.bank.ordinal }

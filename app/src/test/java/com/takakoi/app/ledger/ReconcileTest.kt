@@ -99,4 +99,16 @@ class ReconcileTest {
         assertEquals(14000L, t.single { it.kind == TxnKind.TRANSFER_IN }.amount)
         assertTrue(t.none { it.kind == TxnKind.UNMATCHED })
     }
+
+    @Test fun billPaidAfterStatementShowsNothingDue() {
+        val l = ledger(eblBill(0, "25332.71", "8510.28", "10-DEC-26"), eblPay(60, "25332.72", "101308.01"))
+        val ebl = l.accounts.single { it.id == "EBL:0966" }
+        assertEquals(0L, ebl.totalDue); assertEquals(0L, ebl.minDue)
+    }
+
+    @Test fun partPaymentLowersDue() {
+        val l = ledger(eblBill(0, "25332.71", "8510.28", "10-DEC-26"), eblPay(60, "10000.00", "90000.00"))
+        val ebl = l.accounts.single { it.id == "EBL:0966" }
+        assertEquals(1533271L, ebl.totalDue); assertEquals(0L, ebl.minDue)
+    }
 }
