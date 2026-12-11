@@ -18,6 +18,8 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
     private val lock = Mutex()
     private val _usdRate = MutableStateFlow(prefs.getLong(KEY_USD, 13000))
     val usdRate = _usdRate.asStateFlow()
+    private val _syncing = MutableStateFlow(false)
+    val syncing = _syncing.asStateFlow()
 
     fun accounts() = dao.accounts()
     fun txns(from: Long, to: Long, accountId: String? = null, categoryId: String? = null) = dao.txns(from, to, accountId, categoryId)
@@ -29,20 +31,25 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
 
     /** Reads new bank SMS from the inbox and rebuilds the ledger. Returns how many new SMS were stored. */
     suspend fun sync(): Int = lock.withLock {
-        withContext(Dispatchers.IO) {
+        _syncing.value = true
+        try { withContext(Dispatchers.IO) {
             seedCategories()
             val since = dao.lastSmsDate() ?: 0
             val added = dao.insertRaw(sms.readSince(since).map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
-            if (added > 0 || dao.accountsNow().isEmpty()) rebuild()
+            // Rebuild after new SMS, on first run, or when an app update changed the ledger rules.
+            val stale = prefs.getInt(KEY_LEDGER, 0) != LEDGER_VERSION
+            if (added > 0 || stale || dao.accountsNow().isEmpty()) {
+                rebuild(); prefs.edit().putInt(KEY_LEDGER, LEDGER_VERSION).apply()
+            }
             added
-        }
+        } } finally { _syncing.value = false }
     }
 
     /** Debug import and tests: store SMS that did not come from the inbox. */
     suspend fun importRaw(raws: List<RawSms>): Int = lock.withLock {
         withContext(Dispatchers.IO) {
             seedCategories()
-            val added = dao.insertRaw(raws.map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
+            val added = dao.insertRaw(raws.filter { it.sender in com.takakoi.app.core.Bank.allSenders }.map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
             rebuild(); added
         }
     }
@@ -82,6 +89,9 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
     companion object {
         private const val KEY_USD = "usd_rate_poisha"
         private const val WEEK = 7 * 24 * 3_600_000L
+        /** Bump when buildLedger's rules change, so installed apps rebuild once. */
+        const val LEDGER_VERSION = 2
+        private const val KEY_LEDGER = "ledger_version"
         val DEFAULT_CATEGORIES = listOf(
             Triple("food", "Food & Dining", false), Triple("groceries", "Groceries", false), Triple("transport", "Transport", false),
             Triple("mobile", "Mobile & Internet", false), Triple("bills", "Bills & Utilities", false), Triple("shopping", "Shopping", false),
