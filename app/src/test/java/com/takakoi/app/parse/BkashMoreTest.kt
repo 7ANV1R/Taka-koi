@@ -18,7 +18,7 @@ class BkashMoreTest {
     )
 
     @Test fun cashIn() = assertEquals(
-        ParsedSms.Txn(debit = false, amount = 50000, balanceAfter = 173456, channel = Channel.DEPOSIT, counterparty = "01700000000"),
+        ParsedSms.Txn(debit = false, amount = 50000, balanceAfter = 173456, channel = Channel.CASH_IN, counterparty = "01700000000"),
         parse("bKash", "Cash In Tk 500.00 from 01700000000 successful. Fee Tk 0.00. Balance Tk 1,734.56. TrxID ABC at 11/12/2026 10:00"),
     )
 }

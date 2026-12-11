@@ -35,7 +35,7 @@ internal object BkashParser {
             return ParsedSms.Txn(debit = true, amount = parseTaka(it.groupValues[1]), balanceAfter = bal, channel = Channel.ATM, counterparty = it.groupValues[2].trim(), fee = f)
         }
         cashIn.find(body)?.let {
-            return ParsedSms.Txn(debit = false, amount = parseTaka(it.groupValues[1]), balanceAfter = bal, channel = Channel.DEPOSIT, counterparty = it.groupValues[2].trim(), fee = f)
+            return ParsedSms.Txn(debit = false, amount = parseTaka(it.groupValues[1]), balanceAfter = bal, channel = Channel.CASH_IN, counterparty = it.groupValues[2].trim(), fee = f)
         }
         bill.find(body)?.let {
             return ParsedSms.Txn(debit = true, amount = parseTaka(it.groupValues[2]), balanceAfter = bal, merchant = it.groupValues[1].trim(), channel = Channel.PAYMENT, fee = f)

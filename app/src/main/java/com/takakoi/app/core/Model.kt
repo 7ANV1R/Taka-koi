@@ -10,14 +10,15 @@ enum class Bank(val senders: Set<String>, val label: String, val kind: AccountKi
 
     companion object {
         val allSenders: Set<String> = entries.flatMap { it.senders }.toSet()
-        fun of(sender: String): Bank? = entries.firstOrNull { sender in it.senders }
+        fun of(sender: String?): Bank? = entries.firstOrNull { b -> b.senders.any { it.equals(sender?.trim(), ignoreCase = true) } }
     }
 }
 
 /** key = sha256("$sender|$date|$body") hex. */
 data class RawSms(val key: String, val sender: String, val date: Long, val body: String)
 
-enum class Channel { PURCHASE, ATM, TRANSFER, DEPOSIT, CARD_PAYMENT, BANK_CHARGE, PAYMENT, RECEIVED, LOAN, DPS }
+/** CASH_IN = cash put in at a wallet agent: never the other side of a bank transfer. */
+enum class Channel { PURCHASE, ATM, TRANSFER, DEPOSIT, CASH_IN, CARD_PAYMENT, BANK_CHARGE, PAYMENT, RECEIVED, LOAN, DPS }
 
 sealed interface ParsedSms {
     /** amount and fee in poisha of [currency]; balanceAfter in BDT poisha. */

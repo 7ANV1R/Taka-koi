@@ -17,6 +17,9 @@ import kotlin.math.abs
 /** One entry while the ledger is built. [p] is null for derived rows (fees, gaps). [debit] = money left the account. */
 internal data class Work(val t: LedgerTxn, val p: ParsedSms.Txn?, val bank: Bank, val debit: Boolean)
 
+/** OTP texts that name a money move rather than a shop or biller. */
+private val TRANSFER_WORDS = Regex("""transfer|npsb|beftn|rtgs|fund|card bill|credit card""", RegexOption.IGNORE_CASE)
+
 internal fun accountIdOf(bank: Bank, mask: String?) = if (bank.kind == AccountKind.CREDIT_CARD) "$bank:${mask ?: "card"}" else "$bank:main"
 
 /**
@@ -46,6 +49,7 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
                 // Topping up a mobile wallet from Citytouch is always the owner's own wallet (owner's rule).
                 val wallet = Bank.entries.firstOrNull { it.kind == AccountKind.WALLET && merchant.equals(it.label, ignoreCase = true) }
                 tx = if (wallet != null) tx.copy(counterparty = wallet.label, ownTarget = true)
+                else if (TRANSFER_WORDS.containsMatchIn(merchant)) tx // a fund transfer or card bill: may be your own move, let pairing decide
                 else tx.copy(merchant = merchant, channel = if (tx.channel == Channel.TRANSFER) Channel.PAYMENT else tx.channel)
             }
         }
@@ -63,7 +67,8 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
     }.sortedWith(compareBy({ it.occurredAt }, { it.id }))
 
     val bills = parsed.mapNotNull { (r, _, p) -> (p as? ParsedSms.CardBill)?.let { r.date to it } }
-    return Ledger(accounts(work, bills), finished)
+    val balances = parsed.mapNotNull { (r, bank, p) -> (p as? ParsedSms.BalanceOnly)?.let { Triple(accountIdOf(bank, null), r.date, it.balance) } }
+    return Ledger(accounts(work, bills, balances), finished)
 }
 
 private fun baseRows(r: RawSms, bank: Bank, tx: ParsedSms.Txn, usdRate: Long): List<Work> {
@@ -107,6 +112,7 @@ internal fun feeRow(parent: LedgerTxn, amount: Long, id: String) = parent.copy(
 private fun label(tx: ParsedSms.Txn) = when (tx.channel) {
     Channel.ATM -> "ATM Withdrawal"
     Channel.DEPOSIT -> "Deposit"
+    Channel.CASH_IN -> "Cash In"
     Channel.TRANSFER -> "Online Transfer"
     Channel.CARD_PAYMENT -> "Card Bill Payment"
     Channel.BANK_CHARGE -> "Bank Charge"
@@ -117,11 +123,27 @@ private fun label(tx: ParsedSms.Txn) = when (tx.channel) {
     Channel.DPS -> "DPS Closed"
 }
 
-private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill>>): List<LedgerAccount> =
+/**
+ * The latest balance an SMS stated (a transaction's or a "Balance is" message), moved by every real money
+ * movement after it whose SMS carried no balance. Refunds and owner-excluded rows still moved money, so they count here.
+ */
+private fun currentBalance(id: String, work: List<Work>, balances: List<Triple<String, Long, Long>>): Pair<Long, Long>? {
+    val fromTxn = work.filter { it.t.accountId == id && it.t.balanceAfter != null }.maxWithOrNull(compareBy({ it.t.occurredAt }, { it.t.id }))
+        ?.let { it.t.occurredAt to it.t.balanceAfter!! }
+    val fromMsg = balances.filter { it.first == id }.maxByOrNull { it.second }?.let { it.second to it.third }
+    val (at, bal) = listOfNotNull(fromTxn, fromMsg).maxByOrNull { it.first } ?: return null
+    val after = work.filter { w ->
+        w.t.accountId == id && w.t.occurredAt > at && w.t.balanceAfter == null && (w.t.smsKey != null || w.t.parentTxnId != null)
+    }
+    val moved = after.sumOf { if (it.t.outflow) -it.t.amount else it.t.amount }
+    return (after.maxOfOrNull { it.t.occurredAt } ?: at).coerceAtLeast(at) to bal + moved
+}
+
+private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill>>, balances: List<Triple<String, Long, Long>>): List<LedgerAccount> =
     work.filter { it.p != null }.groupBy { it.t.accountId }.map { (id, ws) ->
         val bank = ws.first().bank
         val mask = ws.mapNotNull { it.p?.mask }.lastOrNull()
-        val last = ws.filter { it.t.balanceAfter != null }.maxWithOrNull(compareBy({ it.t.occurredAt }, { it.t.id }))
+        val now = currentBalance(id, work, balances)
         val (billAt, bill) = (if (bank.kind == AccountKind.CREDIT_CARD) bills.lastOrNull { it.second.mask == mask } else null) ?: (0L to null)
         // What's still owed: the statement's due minus card payments that arrived after it.
         val paid = ws.filter { it.p?.channel == Channel.CARD_PAYMENT && it.t.occurredAt > billAt }.sumOf { it.t.amount }
@@ -132,7 +154,7 @@ private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill
             id = id, bank = bank, mask = mask,
             kind = bank.kind,
             name = bank.label,
-            lastBalance = last?.t?.balanceAfter, lastBalanceAt = last?.t?.occurredAt,
+            lastBalance = now?.second, lastBalanceAt = now?.first,
             totalDue = bill?.let { maxOf(0, it.totalDue - paid) }, minDue = bill?.let { maxOf(0, it.minDue - paid) }, dueDate = bill?.dueDate,
             owed = bill?.let { maxOf(0, it.totalDue + swiped - paid) },
         )

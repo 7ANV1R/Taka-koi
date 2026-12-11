@@ -1,11 +1,13 @@
 package com.takakoi.app.ledger
 
+import com.takakoi.app.core.AccountKind
 import com.takakoi.app.core.Bank
 import com.takakoi.app.core.Channel
 import com.takakoi.app.core.TxnEdit
 import com.takakoi.app.core.TxnKind
 import kotlin.math.abs
 
+private val NOT_REFUNDS = setOf(Channel.RECEIVED, Channel.CARD_PAYMENT, Channel.CASH_IN)
 private const val MAX_GAP = 2000L // Tk 20
 private const val WINDOW = 48 * HOUR_MS
 
@@ -78,7 +80,9 @@ internal fun markReversals(work: MutableList<Work>, edits: Map<String, TxnEdit>)
         val refunds = setOf(a.amount, a.amount + (work[d].p?.fee ?: 0)) // City's refund returns the fee too
         val c = work.indices.filter { i ->
             val b = work[i]
-            i !in used && b.p != null && !b.debit && b.p.channel != Channel.RECEIVED && b.t.id !in unlinked &&
+            // Money you add (card bill paid, wallet topped up) is never the bank taking a payment back.
+            i !in used && b.p != null && !b.debit && b.p.channel !in NOT_REFUNDS && !(b.bank.kind == AccountKind.WALLET && b.p.channel == Channel.DEPOSIT) &&
+                b.t.id !in unlinked &&
                 b.t.accountId == a.accountId && b.t.amount in refunds &&
                 b.t.occurredAt >= a.occurredAt && b.t.occurredAt - a.occurredAt <= 30 * MINUTE
         }.minByOrNull { work[it].t.occurredAt } ?: continue

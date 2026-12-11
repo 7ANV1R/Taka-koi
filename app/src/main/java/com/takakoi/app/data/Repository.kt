@@ -37,7 +37,7 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         _syncing.value = true
         try { withContext(Dispatchers.IO) {
             seedCategories()
-            val since = dao.lastSmsDate() ?: 0
+            val since = (dao.lastSmsDate() ?: 0) - DAY
             val added = dao.insertRaw(sms.readSince(since).map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
             // Rebuild until the ledger holds every stored SMS under the current rules. Survives a crash or a killed
             // receiver between insert and rebuild, and an app update that changed the rules.
@@ -50,7 +50,7 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
     suspend fun importRaw(raws: List<RawSms>): Int = lock.withLock {
         withContext(Dispatchers.IO) {
             seedCategories()
-            val added = dao.insertRaw(raws.filter { it.sender in com.takakoi.app.core.Bank.allSenders }.map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
+            val added = dao.insertRaw(raws.filter { com.takakoi.app.core.Bank.of(it.sender) != null }.map { RawSmsEntity(it.key, it.sender, it.date, it.body) }).count { it != -1L }
             rebuild(); added
         }
     }
@@ -101,8 +101,9 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
     companion object {
         private const val KEY_USD = "usd_rate_poisha"
         private const val WEEK = 7 * 24 * 3_600_000L
+        private const val DAY = 24 * 3_600_000L
         /** Bump when buildLedger's rules change, so installed apps rebuild once. */
-        const val LEDGER_VERSION = 5
+        const val LEDGER_VERSION = 6
         private const val KEY_WALLETS = "owner_wallets"
         private const val KEY_NAMES = "owner_names"
         private fun SharedPreferences.set(key: String) = getStringSet(key, emptySet())!!.toSet()

@@ -55,7 +55,7 @@ private fun settle(work: MutableList<Work>, pending: List<IndexedValue<Work>>, c
         else -> work += Work(
             last.t.copy(
                 id = "${last.t.id}#gap", smsKey = null, kind = TxnKind.UNMATCHED, amount = abs(gap), originalAmount = null,
-                originalCurrency = null, estimated = false, balanceAfter = null, title = "Unmatched difference", merchant = null,
+                originalCurrency = null, estimated = false, balanceAfter = null, title = "Balance changed without an SMS", merchant = null,
                 transferGroupId = null, parentTxnId = last.t.id, excluded = true, reversed = false, smsBody = null, outflow = gap < 0,
             ),
             null, last.bank, gap < 0,

@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        val fromBank = Telephony.Sms.Intents.getMessagesFromIntent(intent).any { it.originatingAddress in Bank.allSenders }
+        val fromBank = Telephony.Sms.Intents.getMessagesFromIntent(intent).any { Bank.of(it.originatingAddress) != null }
         if (!fromBank) return
         val app = context.applicationContext as TakaKoiApp
         val pending = goAsync()
