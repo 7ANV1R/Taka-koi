@@ -85,10 +85,9 @@ fun Amount(t: LedgerTxn, style: TextStyle = MaterialTheme.typography.titleMedium
         else -> money.income
     }
     val sign = when { t.isTransfer -> "⇄ "; t.outflow -> "−"; else -> "+" }
-    Text(
-        sign + formatTaka(t.amount).removePrefix("-"),
-        style = style.merge(tabular), color = color, fontWeight = FontWeight.SemiBold,
-        textDecoration = if (t.reversed || t.kind == TxnKind.FAKE) TextDecoration.LineThrough else null,
+    MoneyText(
+        t.amount, style.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (t.reversed || t.kind == TxnKind.FAKE) TextDecoration.LineThrough else null),
+        color, before = sign,
     )
 }
 

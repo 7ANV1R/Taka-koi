@@ -2,7 +2,12 @@
 
 package com.takakoi.app.ui.txns
 
-import com.takakoi.app.ui.FitText
+import com.takakoi.app.ui.accountIcon
+import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.takakoi.app.ui.MoneyText
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
@@ -170,22 +175,32 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
         }
     }
 
-    if (filters) ModalBottomSheet(onDismissRequest = { filters = false }) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // One place to narrow the list: tap to pick, tap again to drop. The button says how many you'll see.
+    if (filters) ModalBottomSheet(onDismissRequest = { filters = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Filter", style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.weight(1f))
-                if (active > 0) TextButton(onClick = { accountId = null; categoryId = null }) { Text("Clear") }
+                if (active > 0) TextButton(onClick = { accountId = null; categoryId = null }) { Text("Clear all") }
             }
-            Text("Account", style = MaterialTheme.typography.titleSmallEmphasized)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                accounts.forEach { a -> FilterChip(selected = accountId == a.a.id, onClick = { accountId = if (accountId == a.a.id) null else a.a.id }, label = { Text(a.a.name) }) }
-            }
-            Text("Category", style = MaterialTheme.typography.titleSmallEmphasized)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                categories.forEach { c ->
-                    FilterChip(selected = categoryId == c.id, onClick = { categoryId = if (categoryId == c.id) null else c.id },
-                        label = { Text(c.name) }, leadingIcon = { CategoryIcon(c.id, 24.dp) })
+            FilterGroup("Account") {
+                accounts.forEach { a ->
+                    val on = accountId == a.a.id
+                    FilterChip(on, onClick = { accountId = if (on) null else a.a.id }, label = { Text(a.a.name) },
+                        leadingIcon = { Icon(if (on) Lu.Check else accountIcon(a.a.kind), null, Modifier.size(18.dp)) })
                 }
+            }
+            listOf(false to "Spending", true to "Income").forEach { (income, title) ->
+                val group = categories.filter { it.income == income }
+                if (group.isNotEmpty()) FilterGroup(title) {
+                    group.forEach { c ->
+                        val on = categoryId == c.id
+                        FilterChip(on, onClick = { categoryId = if (on) null else c.id }, label = { Text(c.name) },
+                            leadingIcon = { if (on) Icon(Lu.Check, null, Modifier.size(18.dp)) else CategoryIcon(c.id, 24.dp) })
+                    }
+                }
+            }
+            Button(onClick = { filters = false }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text(when (rows.size) { 0 -> "No transactions match"; 1 -> "Show 1 transaction"; else -> "Show ${rows.size} transactions" })
             }
         }
     }
@@ -194,17 +209,23 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
 @Composable
 private fun Totals(out: Long, income: Long) {
     Row(Modifier.fillMaxWidth().padding(horizontal = screenPad).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Stat(Modifier.weight(1f), "Spent", "−" + formatTaka(out), AppTheme.money.expense)
-        Stat(Modifier.weight(1f), "Income", "+" + formatTaka(income), AppTheme.money.income)
+        Stat(Modifier.weight(1f), "Spent", "−", out, AppTheme.money.expense)
+        Stat(Modifier.weight(1f), "Income", "+", income, AppTheme.money.income)
     }
 }
 
 @Composable
-private fun Stat(modifier: Modifier, label: String, value: String, color: androidx.compose.ui.graphics.Color) {
+private fun Stat(modifier: Modifier, label: String, sign: String, value: Long, color: androidx.compose.ui.graphics.Color) {
     Card(modifier, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FitText(value, MaterialTheme.typography.titleLargeEmphasized.merge(tabular), color)
+            MoneyText(value, MaterialTheme.typography.titleLargeEmphasized, color, before = sign)
         }
     }
+}
+
+@Composable
+private fun FilterGroup(title: String, chips: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(title, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
 }

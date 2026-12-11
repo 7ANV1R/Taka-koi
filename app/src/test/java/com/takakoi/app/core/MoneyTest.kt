@@ -25,4 +25,13 @@ class MoneyTest {
         assertEquals(k, smsKey("bKash", 1L, "hi"))
         assertNotEquals(k, smsKey("bKash", 1L, "hi!"))
     }
+
+    // Short form for tight spots, in the units people here count in: thousand (K), lakh (L), crore (Cr).
+    @Test fun compactTakaUsesLakhAndCrore() {
+        assertEquals("৳950", compactTaka(95_000))
+        assertEquals("৳39.5K", compactTaka(3_949_530))
+        assertEquals("৳12.5L", compactTaka(125_000_000))
+        assertEquals("৳1.2Cr", compactTaka(1_200_000_000))
+        assertEquals("৳1Cr", compactTaka(9_999_999_00)) // 99.99999 lakh rounds up into the next unit
+    }
 }

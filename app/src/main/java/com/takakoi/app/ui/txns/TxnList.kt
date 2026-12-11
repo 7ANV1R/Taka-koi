@@ -1,5 +1,6 @@
 package com.takakoi.app.ui.txns
 
+import com.takakoi.app.ui.MoneyText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,7 +66,7 @@ private fun DayHeader(day: LocalDate, spent: Long) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(dayTitle(day), style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-        if (spent > 0) Text("Spent ${formatTaka(spent)}", style = MaterialTheme.typography.labelLarge.merge(tabular), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (spent > 0) MoneyText(spent, MaterialTheme.typography.labelLarge, MaterialTheme.colorScheme.onSurfaceVariant, before = "Spent ")
     }
 }
 

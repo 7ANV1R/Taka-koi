@@ -2,6 +2,9 @@
 
 package com.takakoi.app.ui
 
+import com.takakoi.app.core.compactTaka
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.layout.layout
@@ -188,8 +191,28 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 /** Big money figure, sign written out (meaning never by colour alone). */
 @Composable
 fun BigMoney(amount: Long, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.displayMediumEmphasized, color: Color = Color.Unspecified, signed: Boolean = false) {
-    val text = if (signed) (if (amount < 0) "−" else "+") + formatTaka(kotlin.math.abs(amount)) else formatTaka(amount).replace("-", "−")
-    FitText(text, style.merge(tabular), color)
+    val sign = if (signed) (if (amount < 0) "−" else "+") else if (amount < 0) "−" else ""
+    MoneyText(amount, style, color, before = sign)
+}
+
+/**
+ * Money on one line that never cuts off. If it doesn't fit it first shrinks a little, then drops the paisa,
+ * then says it short (৳39.5K, ৳12.5L, ৳1.2Cr). [before] is put in front as is ("−", "Spent −"); the sign of [poisha] is ignored.
+ */
+@Composable
+fun MoneyText(poisha: Long, style: androidx.compose.ui.text.TextStyle, color: Color = Color.Unspecified, modifier: Modifier = Modifier, before: String = "") {
+    val abs = kotlin.math.abs(poisha)
+    var level by remember(abs, before, style) { mutableIntStateOf(0) }
+    val text = before + when (level) {
+        0 -> formatTaka(abs)
+        1 -> formatTaka((abs + 50) / 100 * 100)
+        else -> compactTaka(abs)
+    }
+    Text(
+        text, modifier, color = color, style = style.merge(tabular), maxLines = 1, softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.8f, maxFontSize = style.fontSize),
+        onTextLayout = { if (it.hasVisualOverflow && level < 2) level++ },
+    )
 }
 
 /** One line that shrinks to fit instead of wrapping or cutting: money on a narrow phone or with large text. */

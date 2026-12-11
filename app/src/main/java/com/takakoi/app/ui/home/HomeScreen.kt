@@ -2,7 +2,7 @@
 
 package com.takakoi.app.ui.home
 
-import com.takakoi.app.ui.FitText
+import com.takakoi.app.ui.MoneyText
 import com.takakoi.app.ui.Seat
 import com.takakoi.app.ui.BarButton
 import com.takakoi.app.ui.BarGroup
@@ -142,7 +142,15 @@ fun HomeScreen(nav: NavHostController) {
         PullToRefreshBox(isRefreshing = syncing, onRefresh = { scope.launch { repo.sync() } }, modifier = Modifier.padding(top = pad.calculateTopPadding())) {
             val list = accounts
             when {
-                list == null || (list.isEmpty() && syncing) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                list == null || (list.isEmpty() && syncing) -> Column(
+                    Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    LoadingIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text("Reading your bank SMS", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text("The first time takes a few seconds. Nothing leaves your phone.", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
                 list.isEmpty() -> EmptyState()
                 else -> {
                     val all = list.map { it.a }
@@ -229,22 +237,22 @@ private fun Months(month: YearMonth, rows: List<LedgerTxn>, onClick: () -> Unit)
             Text("${name(month)} so far", style = MaterialTheme.typography.titleSmallEmphasized, color = c.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             Row {
-                Figure(Modifier.weight(1f), Lu.Out, "Spent", "−" + formatTaka(t.expense), AppTheme.money.expense, null)
-                Figure(Modifier.weight(1f), Lu.In, "Income", "+" + formatTaka(t.income), AppTheme.money.income, null)
+                Figure(Modifier.weight(1f), Lu.Out, "Spent", "−", t.expense, AppTheme.money.expense, null)
+                Figure(Modifier.weight(1f), Lu.In, "Income", "+", t.income, AppTheme.money.income, null)
             }
             HorizontalDivider(Modifier.padding(vertical = 14.dp), color = c.outlineVariant)
             Text(name(month.minusMonths(1)), style = MaterialTheme.typography.titleSmallEmphasized, color = c.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Row {
-                FitText("Spent −${formatTaka(p.expense)}", MaterialTheme.typography.bodyLarge.merge(tabular), modifier = Modifier.weight(1f).padding(end = 8.dp))
-                FitText("Income +${formatTaka(p.income)}", MaterialTheme.typography.bodyLarge.merge(tabular), modifier = Modifier.weight(1f))
+                MoneyText(p.expense, MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 8.dp), before = "Spent −")
+                MoneyText(p.income, MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), before = "Income +")
             }
         }
     }
 }
 
 @Composable
-private fun Figure(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String,
+private fun Figure(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, sign: String, value: Long,
                    tint: androidx.compose.ui.graphics.Color, note: String?) = Column(modifier.padding(end = 12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         ShapeIcon(icon, tint.copy(alpha = 0.16f), tint, 28.dp, 16.dp)
@@ -252,7 +260,7 @@ private fun Figure(modifier: Modifier, icon: androidx.compose.ui.graphics.vector
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(6.dp))
-    FitText(value, MaterialTheme.typography.headlineSmallEmphasized.merge(tabular))
+    MoneyText(value, MaterialTheme.typography.headlineSmallEmphasized, before = sign)
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall.merge(tabular), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
 }
 
@@ -266,7 +274,10 @@ private fun AccountRow(a: LedgerAccount, index: Int, count: Int, modifier: Modif
         colors = segColors(),
         leadingContent = { ShapeIcon(accountIcon(a.kind), accent.copy(alpha = 0.18f), accent, 48.dp, 22.dp) },
         supportingContent = { a.lastBalanceAt?.let { Text("As of ${stamp(it)}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
-        trailingContent = { Text(a.lastBalance?.let(::formatTaka) ?: "—", style = MaterialTheme.typography.titleMediumEmphasized.merge(tabular)) },
+        trailingContent = {
+            a.lastBalance?.let { MoneyText(it, MaterialTheme.typography.titleMediumEmphasized, before = if (it < 0) "−" else "") }
+                ?: Text("—", style = MaterialTheme.typography.titleMediumEmphasized)
+        },
     ) { Text(a.name, style = MaterialTheme.typography.titleMediumEmphasized) }
 }
 
