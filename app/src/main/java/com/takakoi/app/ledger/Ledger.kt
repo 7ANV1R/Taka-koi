@@ -1,0 +1,121 @@
+package com.takakoi.app.ledger
+
+import com.takakoi.app.core.AccountKind
+import com.takakoi.app.core.Bank
+import com.takakoi.app.core.Channel
+import com.takakoi.app.core.Ledger
+import com.takakoi.app.core.LedgerAccount
+import com.takakoi.app.core.LedgerTxn
+import com.takakoi.app.core.ParsedSms
+import com.takakoi.app.core.RawSms
+import com.takakoi.app.core.TxnEdit
+import com.takakoi.app.core.TxnKind
+import com.takakoi.app.parse.parse
+import kotlin.math.abs
+
+/** One entry while the ledger is built. [p] is null for derived rows (fees, gaps). [debit] = money left the account. */
+internal data class Work(val t: LedgerTxn, val p: ParsedSms.Txn?, val bank: Bank, val debit: Boolean)
+
+internal fun accountIdOf(bank: Bank, mask: String?) = if (bank == Bank.EBL) "EBL:${mask ?: "card"}" else "$bank:main"
+
+/**
+ * Rebuilds every account and entry from all raw SMS plus the owner's edits. Pure and deterministic.
+ * ponytail: full rebuild on every sync, O(n) over all SMS; fine for years of SMS (thousands). Go incremental per account if it ever shows up in a profile.
+ */
+fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: Long = 13000): Ledger {
+    val sorted = dedupe(raws.sortedWith(compareBy<RawSms>({ it.date }, { it.key })))
+    val parsed = sorted.mapNotNull { r -> Bank.of(r.sender)?.let { Triple(r, it, parse(r.sender, r.body)) } }
+    val otps = parsed.filter { it.second == Bank.CITY && it.third is ParsedSms.Otp }
+    val usedOtps = HashSet<String>()
+
+    val work = ArrayList<Work>()
+    for ((r, bank, p) in parsed) {
+        if (p !is ParsedSms.Txn) continue
+        var tx = p
+        if (bank == Bank.CITY && tx.debit && (tx.channel == Channel.TRANSFER || tx.channel == Channel.PURCHASE)) {
+            val net = tx.amount - tx.fee
+            val otp = otps.lastOrNull { (o, _, op) ->
+                op as ParsedSms.Otp
+                o.key !in usedOtps && o.date <= r.date && r.date - o.date <= 10 * MINUTE &&
+                    (abs(op.amount - tx.amount) < 100 || abs(op.amount - net) < 100) // City rounds to whole taka
+            }
+            if (otp != null) {
+                usedOtps += otp.first.key
+                val merchant = (otp.third as ParsedSms.Otp).merchant
+                tx = if (merchant.equals("bKash", ignoreCase = true)) tx.copy(counterparty = "bKash", ownTarget = true)
+                else tx.copy(merchant = merchant, channel = if (tx.channel == Channel.TRANSFER) Channel.PAYMENT else tx.channel)
+            }
+        }
+        work += baseRows(r, bank, tx, usdRatePoisha)
+    }
+
+    val finished = work.map { w ->
+        val t = w.t.copy(categoryId = categorize(w))
+        val e = edits[t.id] ?: return@map t
+        t.copy(title = e.title ?: t.title, categoryId = e.categoryId ?: t.categoryId, excluded = e.excluded ?: t.excluded)
+    }.sortedWith(compareBy({ it.occurredAt }, { it.id }))
+
+    return Ledger(accounts(work), finished)
+}
+
+private fun baseRows(r: RawSms, bank: Bank, tx: ParsedSms.Txn, usdRate: Long): List<Work> {
+    val usd = tx.currency == "USD"
+    val main = LedgerTxn(
+        id = r.key,
+        accountId = accountIdOf(bank, tx.mask),
+        smsKey = r.key,
+        kind = if (tx.debit) TxnKind.EXPENSE else TxnKind.INCOME,
+        amount = when {
+            usd -> tx.amount * usdRate / 100
+            bank == Bank.CITY -> tx.amount - tx.fee // City's withdrawal includes the stated fee
+            else -> tx.amount
+        },
+        originalAmount = if (usd) tx.amount else null,
+        originalCurrency = if (usd) "USD" else null,
+        estimated = usd,
+        balanceAfter = tx.balanceAfter,
+        occurredAt = r.date,
+        title = tx.merchant ?: tx.counterparty ?: label(tx),
+        merchant = tx.merchant,
+        categoryId = null,
+        transferGroupId = null,
+        parentTxnId = null,
+        excluded = tx.channel == Channel.DPS,
+        reversed = false,
+        smsBody = r.body,
+    )
+    val rows = mutableListOf(Work(main, tx, bank, tx.debit))
+    if (tx.fee > 0) rows += Work(feeRow(main, tx.fee, "${main.id}#fee"), null, bank, true)
+    return rows
+}
+
+internal fun feeRow(parent: LedgerTxn, amount: Long, id: String) = parent.copy(
+    id = id, smsKey = null, kind = TxnKind.FEE, amount = amount, originalAmount = null, originalCurrency = null,
+    estimated = false, balanceAfter = null, title = "Fee · ${parent.title}", merchant = null, categoryId = null,
+    transferGroupId = null, parentTxnId = parent.id, excluded = false, reversed = false, smsBody = null,
+)
+
+private fun label(tx: ParsedSms.Txn) = when (tx.channel) {
+    Channel.ATM -> "ATM Withdrawal"
+    Channel.DEPOSIT -> "Deposit"
+    Channel.TRANSFER -> "Online Transfer"
+    Channel.CARD_PAYMENT -> "Card Bill Payment"
+    Channel.BANK_CHARGE -> "Bank Charge"
+    Channel.PURCHASE -> "Card Purchase"
+    Channel.PAYMENT -> if (tx.debit) "Payment" else "Credit"
+    Channel.RECEIVED -> "Received"
+    Channel.LOAN -> "Loan EMI"
+    Channel.DPS -> "DPS Closed"
+}
+
+private fun accounts(work: List<Work>): List<LedgerAccount> =
+    work.filter { it.p != null }.groupBy { it.t.accountId }.map { (id, ws) ->
+        val bank = ws.first().bank
+        val mask = ws.mapNotNull { it.p?.mask }.lastOrNull()
+        LedgerAccount(
+            id = id, bank = bank, mask = mask,
+            kind = when (bank) { Bank.EBL -> AccountKind.CREDIT_CARD; Bank.BKASH -> AccountKind.WALLET; else -> AccountKind.BANK },
+            name = if (bank == Bank.EBL) "EBL Card" else bank.label,
+            lastBalance = null, lastBalanceAt = null,
+        )
+    }.sortedBy { it.bank.ordinal }
