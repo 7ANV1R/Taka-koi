@@ -33,6 +33,29 @@ internal fun reconcile(work: MutableList<Work>) {
     }
 }
 
+/**
+ * A text sent from a spoofed sender name can copy a bank's wording but not its balance. When an SMS fits neither the
+ * balance before it nor the one after, and the next SMS carries straight on from the one before, the bank never saw it.
+ * ponytail: catches made-up balances only, and only once the next real SMS arrives; a faker who knows your exact balance gets through.
+ */
+internal fun flagFakes(work: MutableList<Work>) {
+    val children = work.filter { it.p == null }.groupBy { it.t.parentTxnId }
+    fun Work.total() = effect() + (children[t.id]?.sumOf { it.effect() } ?: 0)
+    val chains = work.withIndex().filter { it.value.p != null && it.value.t.balanceAfter != null }
+        .sortedWith(compareBy({ it.value.t.occurredAt }, { it.value.t.id }))
+        .groupBy { it.value.t.accountId }
+    for ((_, e) in chains) for (k in 1 until e.size - 1) {
+        val (a, b, c) = Triple(e[k - 1].value, e[k].value, e[k + 1].value)
+        val tolerance = if (b.bank == Bank.CITY) 100 else 0
+        fun fits(from: Work, to: Work) = abs(to.t.balanceAfter!! - from.t.balanceAfter!! - to.total()) <= tolerance
+        if (!fits(a, b) && !fits(b, c) && fits(a, c)) {
+            val i = e[k].index
+            work[i] = b.copy(t = b.t.copy(kind = TxnKind.FAKE, excluded = true, balanceAfter = null, transferGroupId = null), p = null)
+            children[b.t.id]?.forEach { ch -> val j = work.indexOf(ch); work[j] = ch.copy(t = ch.t.copy(excluded = true)) }
+        }
+    }
+}
+
 private fun settle(work: MutableList<Work>, pending: List<IndexedValue<Work>>, change: Long) {
     val children = work.filter { it.p == null }.groupBy { it.t.parentTxnId }
     fun Work.total() = effect() + (children[t.id]?.sumOf { it.effect() } ?: 0)

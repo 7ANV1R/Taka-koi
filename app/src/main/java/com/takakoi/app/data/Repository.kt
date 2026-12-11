@@ -103,7 +103,7 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         private const val WEEK = 7 * 24 * 3_600_000L
         private const val DAY = 24 * 3_600_000L
         /** Bump when buildLedger's rules change, so installed apps rebuild once. */
-        const val LEDGER_VERSION = 6
+        const val LEDGER_VERSION = 7
         private const val KEY_WALLETS = "owner_wallets"
         private const val KEY_NAMES = "owner_names"
         private fun SharedPreferences.set(key: String) = getStringSet(key, emptySet())!!.toSet()

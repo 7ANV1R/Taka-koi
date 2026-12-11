@@ -42,7 +42,8 @@ sealed interface ParsedSms {
 }
 
 enum class AccountKind { BANK, CREDIT_CARD, WALLET }
-enum class TxnKind { EXPENSE, INCOME, TRANSFER_OUT, TRANSFER_IN, FEE, UNMATCHED }
+/** FAKE: a text that looks like a bank SMS but doesn't fit the bank's own balances. Shown, never counted. */
+enum class TxnKind { EXPENSE, INCOME, TRANSFER_OUT, TRANSFER_IN, FEE, UNMATCHED, FAKE }
 
 data class LedgerAccount(
     val id: String,

@@ -56,6 +56,7 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
         work += baseRows(r, bank, tx, usdRatePoisha)
     }
 
+    flagFakes(work)
     markReversals(work, edits)
     linkTransfers(work, edits)
     reconcile(work)
@@ -133,7 +134,7 @@ private fun currentBalance(id: String, work: List<Work>, balances: List<Triple<S
     val fromMsg = balances.filter { it.first == id }.maxByOrNull { it.second }?.let { it.second to it.third }
     val (at, bal) = listOfNotNull(fromTxn, fromMsg).maxByOrNull { it.first } ?: return null
     val after = work.filter { w ->
-        w.t.accountId == id && w.t.occurredAt > at && w.t.balanceAfter == null && (w.t.smsKey != null || w.t.parentTxnId != null)
+        w.t.accountId == id && w.t.occurredAt > at && w.t.balanceAfter == null && w.t.kind != TxnKind.FAKE && (w.t.smsKey != null || w.t.parentTxnId != null)
     }
     val moved = after.sumOf { if (it.t.outflow) -it.t.amount else it.t.amount }
     return (after.maxOfOrNull { it.t.occurredAt } ?: at).coerceAtLeast(at) to bal + moved
