@@ -2,6 +2,9 @@
 
 package com.takakoi.app.ui.edit
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LoadingIndicator
 import com.takakoi.app.ui.Lu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,7 +86,13 @@ fun EditScreen(id: String, nav: NavHostController) {
     val transfer = t.isTransfer
     val choices = categories.filter { it.income == !t.outflow }
 
-    suspend fun save(change: (TxnEdit) -> TxnEdit) = repo.saveEdit(change(repo.edit(id) ?: TxnEdit(id)))
+    // Saving rebuilds the ledger, which takes a moment on years of SMS: show it, and ignore taps until it's done.
+    var saving by remember { mutableStateOf(false) }
+    fun save(change: (TxnEdit) -> TxnEdit) {
+        if (saving) return
+        saving = true
+        scope.launch { repo.saveEdit(change(repo.edit(id) ?: TxnEdit(id))); nav.popBackStack() }
+    }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text("Transaction") }, navigationIcon = {
@@ -129,11 +138,12 @@ fun EditScreen(id: String, nav: NavHostController) {
                 ) { Text("Count in spending and income", style = MaterialTheme.typography.titleMediumEmphasized) }
             }
 
-            Button(onClick = {
-                scope.launch { save { editFor(it, t, title, categoryId, excluded) }; nav.popBackStack() }
-            }, Modifier.fillMaxWidth().height(56.dp)) { Text("Save", style = MaterialTheme.typography.titleMediumEmphasized) }
+            Button(onClick = { save { editFor(it, t, title, categoryId, excluded) } }, Modifier.fillMaxWidth().height(56.dp)) {
+                if (saving) { LoadingIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary); Spacer(Modifier.width(8.dp)) }
+                Text(if (saving) "Saving…" else "Save", style = MaterialTheme.typography.titleMediumEmphasized)
+            }
 
-            if (transfer) OutlinedButton(onClick = { scope.launch { save { it.copy(unlinked = true, linkWith = null) }; nav.popBackStack() } },
+            if (transfer) OutlinedButton(onClick = { save { it.copy(unlinked = true, linkWith = null) } },
                 Modifier.fillMaxWidth().height(52.dp)) {
                 Icon(Lu.Unlink, null); Spacer(Modifier.padding(4.dp)); Text("Not a move between my accounts")
             } else if (t.kind == TxnKind.EXPENSE || t.kind == TxnKind.INCOME) OutlinedButton(onClick = { linking = true }, Modifier.fillMaxWidth().height(52.dp)) {
@@ -167,7 +177,7 @@ fun EditScreen(id: String, nav: NavHostController) {
 
     if (linking) LinkSheet(t, onDismiss = { linking = false }) { other ->
         linking = false
-        scope.launch { save { it.copy(unlinked = false, linkWith = other.id) }; nav.popBackStack() }
+        save { it.copy(unlinked = false, linkWith = other.id) }
     }
 }
 

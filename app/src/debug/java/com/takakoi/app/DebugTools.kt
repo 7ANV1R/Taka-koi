@@ -9,7 +9,8 @@ object DebugTools {
     suspend fun importDump(app: TakaKoiApp): String {
         val f = File(app.getExternalFilesDir(null), "sms_inbox.txt")
         if (!f.exists()) return "No file at ${f.path}"
-        val added = app.repo.importRaw(parseSmsDump(f.readText()))
+        val raws = parseSmsDump(f.readText())
+        val added = app.repo.importRaw(raws)
         return "Imported $added new SMS"
     }
 }

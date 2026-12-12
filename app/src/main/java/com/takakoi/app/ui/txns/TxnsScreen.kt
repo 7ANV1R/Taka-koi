@@ -54,6 +54,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -109,14 +111,22 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
     val accounts by remember { repo.accounts() }.collectAsStateWithLifecycle(emptyList())
     val categories by remember { repo.categories() }.collectAsStateWithLifecycle(emptyList())
     val searching = q.isNotEmpty()
-    val txns by remember(month, accountId, categoryId, searching) {
-        if (searching) repo.txns(0, Long.MAX_VALUE, accountId, categoryId) else repo.txns(month.startMillis(), month.endMillis(), accountId, categoryId)
+    // key(): a new month or filter starts at null (loading), never the last list under the new label.
+    val txns = key(month, accountId, categoryId, searching) {
+        remember {
+            if (searching) repo.txns(0, Long.MAX_VALUE, accountId, categoryId) else repo.txns(month.startMillis(), month.endMillis(), accountId, categoryId)
+        }.collectAsStateWithLifecycle(null).value
     }
-        .collectAsStateWithLifecycle(emptyList())
+    val syncing by repo.syncing.collectAsStateWithLifecycle()
+    val tooBig by repo.tooBig.collectAsStateWithLifecycle()
     val catName = categories.associate { it.id to it.name }
     val accName = accounts.associate { it.a.id to it.a.name }
     fun LedgerTxn.matches() = !searching || listOfNotNull(title, merchant, catName[categoryId], accName[accountId]).any { it.contains(q, ignoreCase = true) }
-    val rows = txns.map { it.t }.filter { (accountId != null || !it.isSecondSide) && it.shows(show) && it.matches() }
+    val rows = remember(txns, q, show, accountId, catName, accName) {
+        txns.orEmpty().map { it.t }.filter { (accountId != null || !it.isSecondSide) && it.shows(show) && it.matches() }
+    }
+    // Nothing yet because the first read of the inbox is still running is not "no transactions".
+    val loading = txns == null || (rows.isEmpty() && syncing && !searching)
     val t = totals(rows)
     val list = rememberLazyListState()
     val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
@@ -150,9 +160,13 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
             item(key = "title") {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) {
                     Text("Activity", style = MaterialTheme.typography.displaySmall)
-                    Text(if (rows.size == 1) "1 transaction" else "${rows.size} transactions", style = MaterialTheme.typography.titleMedium,
+                    Text(if (loading) "Loading…" else if (rows.size == 1) "1 transaction" else "${rows.size} transactions", style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+            if (tooBig) item(key = "too-big") {
+                Text("Your phone ran out of memory reading all your SMS. The newest ones may be missing.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.error)
             }
             if (!searching) item(key = "month") { MonthSwitcher(month, { month = it }) }
             item(key = "show") {
@@ -167,8 +181,9 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
                         leadingIcon = { CategoryIcon(id, 24.dp) }, trailingIcon = { Icon(Lu.Close, "Remove", Modifier.size(18.dp)) }) }
                 }
             }
-            if (show != Show.TRANSFERS) item(key = "totals") { Totals(t.expense, t.income) }
-            if (rows.isEmpty()) item(key = "empty") {
+            if (loading) item(key = "loading") { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+            else if (show != Show.TRANSFERS) item(key = "totals") { Totals(t.expense, t.income) }
+            if (!loading && rows.isEmpty()) item(key = "empty") {
                 Text(if (searching) "Nothing matches “$q”." else "No transactions in ${month.label()}.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             dayGroupedTxns(rows, { catName[it] }, { accName[it] }, monthHeaders = searching) { nav.navigate(EditRoute(it.id)) }
@@ -200,7 +215,7 @@ fun TxnsScreen(nav: NavHostController, startCategory: String? = null, startMonth
                 }
             }
             Button(onClick = { filters = false }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(when (rows.size) { 0 -> "No transactions match"; 1 -> "Show 1 transaction"; else -> "Show ${rows.size} transactions" })
+                Text(when (if (loading) -1 else rows.size) { -1 -> "Loading…"; 0 -> "No transactions match"; 1 -> "Show 1 transaction"; else -> "Show ${rows.size} transactions" })
             }
         }
     }

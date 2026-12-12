@@ -8,6 +8,7 @@ import com.takakoi.app.core.RawSms
 import com.takakoi.app.core.TxnEdit
 import com.takakoi.app.ledger.buildLedger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -55,20 +56,22 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         }
     }
 
-    suspend fun saveEdit(e: TxnEdit) = lock.withLock {
-        withContext(Dispatchers.IO) { dao.upsertEdit(TxnEditEntity(e, now())); rebuild() }
-    }
+    suspend fun saveEdit(e: TxnEdit) = change { dao.upsertEdit(TxnEditEntity(e, now())) }
 
     /** Your own wallet numbers and names: changing them re-reads every transfer. */
-    suspend fun setOwner(owner: Owner) = lock.withLock {
-        withContext(Dispatchers.IO) {
-            prefs.edit().putStringSet(KEY_WALLETS, owner.walletNumbers).putStringSet(KEY_NAMES, owner.names).apply()
-            _owner.value = owner; rebuild()
-        }
+    suspend fun setOwner(owner: Owner) = change {
+        prefs.edit().putStringSet(KEY_WALLETS, owner.walletNumbers).putStringSet(KEY_NAMES, owner.names).apply()
+        _owner.value = owner
     }
 
-    suspend fun setUsdRate(poisha: Long) = lock.withLock {
-        withContext(Dispatchers.IO) { prefs.edit().putLong(KEY_USD, poisha).apply(); _usdRate.value = poisha; rebuild() }
+    suspend fun setUsdRate(poisha: Long) = change { prefs.edit().putLong(KEY_USD, poisha).apply(); _usdRate.value = poisha }
+
+    /**
+     * An owner's change, then a rebuild (seconds on years of SMS). It finishes even if the screen that asked closes.
+     * If the app dies first, the cleared mark makes the next sync rebuild, so the change never sits stored but unshown.
+     */
+    private suspend fun change(write: suspend () -> Unit) = withContext(NonCancellable + Dispatchers.IO) {
+        lock.withLock { prefs.edit().remove(KEY_BUILT).commit(); write(); rebuild() }
     }
 
     suspend fun addCategory(name: String, income: Boolean) = withContext(Dispatchers.IO) {
@@ -77,7 +80,16 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
 
     suspend fun renameCategory(id: String, name: String) = withContext(Dispatchers.IO) { dao.renameCategory(id, name.trim(), now()) }
 
-    private suspend fun rebuild() {
+    /** True when the last rebuild ran out of memory: the ledger shown is the last good one and new SMS are missing. */
+    val tooBig = MutableStateFlow(false)
+
+    /**
+     * Out of memory (measured: ~230k SMS, about 35 years at 15 a day, on a 192 MB heap) keeps the last good ledger
+     * and raises [tooBig] instead of crashing whatever screen asked. The mark stays stale, so the next sync tries again.
+     */
+    private suspend fun rebuild() = try { rebuildAll(); tooBig.value = false } catch (e: OutOfMemoryError) { tooBig.value = true }
+
+    private suspend fun rebuildAll() {
         val raws = dao.allRaw().map { RawSms(it.key, it.sender, it.date, it.body) }
         val edits = dao.edits().associate { it.e.txnId to it.e }
         val ledger = buildLedger(raws, edits, _usdRate.value, _owner.value)
@@ -103,7 +115,7 @@ class Repository(private val db: AppDatabase, private val sms: SmsSource, privat
         private const val WEEK = 7 * 24 * 3_600_000L
         private const val DAY = 24 * 3_600_000L
         /** Bump when buildLedger's rules change, so installed apps rebuild once. */
-        const val LEDGER_VERSION = 7
+        const val LEDGER_VERSION = 8
         private const val KEY_WALLETS = "owner_wallets"
         private const val KEY_NAMES = "owner_names"
         private fun SharedPreferences.set(key: String) = getStringSet(key, emptySet())!!.toSet()

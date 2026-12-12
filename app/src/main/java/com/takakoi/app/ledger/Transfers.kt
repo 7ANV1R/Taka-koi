@@ -24,7 +24,9 @@ internal fun linkTransfers(work: MutableList<Work>, edits: Map<String, TxnEdit>)
     fun link(di: Int, ci: Int) {
         val d = work[di]; val c = work[ci]
         val gap = d.t.amount - c.t.amount
-        val title = "${d.accountName()} → ${c.accountName()}"
+        // Two accounts at one bank: the bank once, then each account's number.
+        val title = if (d.bank == c.bank) "${d.accountName()} ••${d.t.accountId.substringAfter(':')} → ••${c.t.accountId.substringAfter(':')}"
+        else "${d.accountName()} → ${c.accountName()}"
         var dAmt = d.t.amount; var cAmt = c.t.amount
         when {
             abs(gap) < 100 && d.bank == Bank.CITY -> dAmt = cAmt // City rounds to whole taka; trust the exact side

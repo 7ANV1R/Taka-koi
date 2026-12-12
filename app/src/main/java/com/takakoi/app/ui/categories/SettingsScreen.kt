@@ -110,6 +110,7 @@ private fun UsdRate() {
     val rate by repo.usdRate.collectAsStateWithLifecycle()
     var text by remember(rate) { mutableStateOf(formatTaka(rate).removePrefix("৳").replace(",", "")) }
     val valid = runCatching { parseTaka(text) }.getOrNull()?.takeIf { it > 0 }
+    var saving by remember { mutableStateOf(false) } // saving rebuilds the ledger: a moment on years of SMS
     Card(Modifier.fillMaxWidth().padding(horizontal = screenPad), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("USD rate", style = MaterialTheme.typography.titleMedium)
@@ -118,7 +119,8 @@ private fun UsdRate() {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(text, { text = it }, Modifier.weight(1f), label = { Text("Tk per 1 USD") }, singleLine = true,
                     isError = valid == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                FilledTonalButton(onClick = { valid?.let { scope.launch { repo.setUsdRate(it) } } }, enabled = valid != null && valid != rate) { Text("Save") }
+                FilledTonalButton(onClick = { valid?.let { scope.launch { saving = true; try { repo.setUsdRate(it) } finally { saving = false } } } },
+                    enabled = !saving && valid != null && valid != rate) { Text(if (saving) "Saving…" else "Save") }
             }
         }
     }
@@ -134,6 +136,7 @@ private fun OwnerCard() {
     var names by remember(owner) { mutableStateOf(owner.names.joinToString(", ")) }
     fun split(s: String) = s.split(',').map(String::trim).filter(String::isNotEmpty).toSet()
     val next = com.takakoi.app.core.Owner(split(wallets), split(names))
+    var saving by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth().padding(horizontal = screenPad), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Money sent to these counts as a transfer, not spending.",
@@ -143,8 +146,8 @@ private fun OwnerCard() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
             OutlinedTextField(names, { names = it }, Modifier.fillMaxWidth(), label = { Text("Your names as banks show them") },
                 supportingText = { Text("Comma separated") }, singleLine = true)
-            FilledTonalButton(onClick = { scope.launch { repo.setOwner(next) } }, enabled = next != owner,
-                modifier = Modifier.align(Alignment.End)) { Text("Save") }
+            FilledTonalButton(onClick = { scope.launch { saving = true; try { repo.setOwner(next) } finally { saving = false } } },
+                enabled = !saving && next != owner, modifier = Modifier.align(Alignment.End)) { Text(if (saving) "Saving…" else "Save") }
         }
     }
 }

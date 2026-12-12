@@ -58,7 +58,19 @@ data class LedgerAccount(
     val dueDate: String? = null,
     /** Card only: what you owe right now, the unpaid statement plus swipes since it. */
     val owed: Long? = null,
-)
+    /** Card only: every monthly statement seen, oldest first, packed by [packStatements] so Room keeps it in one column. */
+    val bills: String? = null,
+) {
+    val statements: List<CardStatement> get() = bills.orEmpty().split(';').mapNotNull { e ->
+        val f = e.split(',')
+        if (f.size == 4) CardStatement(f[0].toLong(), f[1].toLong(), f[2].toLong(), f[3]) else null
+    }
+}
+
+/** One monthly card bill SMS: when it came, the statement's total and minimum, and the due date as the bank wrote it ("10-DEC-26"). */
+data class CardStatement(val at: Long, val totalDue: Long, val minDue: Long, val dueDate: String)
+
+fun packStatements(s: List<CardStatement>): String? = s.takeIf { it.isNotEmpty() }?.joinToString(";") { "${it.at},${it.totalDue},${it.minDue},${it.dueDate}" }
 
 data class LedgerTxn(
     val id: String,

@@ -43,12 +43,15 @@ fun LazyListScope.dayGroupedTxns(
     txns: List<LedgerTxn>, categoryName: (String?) -> String?, accountName: ((String) -> String?)?,
     monthHeaders: Boolean = false, onOpen: (LedgerTxn) -> Unit,
 ) {
+    val days = txns.groupBy { dayKey(it.occurredAt) }
+    // Grouped once: filtering all rows per month made a 10-year history freeze the screen for half a second.
+    val months = if (monthHeaders) days.entries.groupBy({ YearMonth.from(it.key) }, { it.value }) else emptyMap()
     var month: YearMonth? = null
-    txns.groupBy { dayKey(it.occurredAt) }.forEach { (day, rows) ->
+    days.forEach { (day, rows) ->
         val ym = YearMonth.from(day)
         if (monthHeaders && ym != month) {
             month = ym
-            val inMonth = txns.filter { YearMonth.from(dayKey(it.occurredAt)) == ym }
+            val inMonth = months.getValue(ym).flatten()
             item(key = "month-$ym", contentType = "month") { MonthHeader(ym, inMonth) }
         }
         stickyHeader(key = "day-$day", contentType = "day") { DayHeader(day, totals(rows).expense) }

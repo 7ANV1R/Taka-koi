@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -81,6 +82,7 @@ import com.takakoi.app.ui.segmentGap
 import com.takakoi.app.ui.startMillis
 import com.takakoi.app.ui.tabular
 import com.takakoi.app.ui.totals
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -97,7 +99,11 @@ fun InsightsScreen(nav: NavHostController) {
     val repo = rememberRepo()
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     val first = month.minusMonths(MONTHS - 1L)
-    val txns by remember(month) { repo.txns(first.startMillis(), month.endMillis()) }.collectAsStateWithLifecycle(emptyList())
+    // Tagged with its month: on a switch the last window stays up (no flicker) but never counts as "no spending".
+    val loaded by remember(month) { repo.txns(first.startMillis(), month.endMillis()).map { month to it } }.collectAsStateWithLifecycle(null)
+    val txns = loaded?.second.orEmpty()
+    val syncing by repo.syncing.collectAsStateWithLifecycle()
+    val loading = loaded?.first != month || (txns.isEmpty() && syncing)
     val accounts by remember { repo.accounts() }.collectAsStateWithLifecycle(emptyList())
     val categories by remember { repo.categories() }.collectAsStateWithLifecycle(emptyList())
     val catName = categories.associate { it.id to it.name }
@@ -124,36 +130,41 @@ fun InsightsScreen(nav: NavHostController) {
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()), contentPadding = PaddingValues(bottom = barPadding())) {
             item(key = "month") { MonthSwitcher(month, { month = it }) }
-            item(key = "hero") { Hero(month, spent, prevSpent) }
-            item(key = "trend") {
-                SectionTitle("Spending, last $MONTHS months")
-                ChartCard {
-                    MonthBars((0 until MONTHS).map { first.plusMonths(it.toLong()) }.map { it to totals(byMonth[it].orEmpty()).expense }, month) { month = it }
-                }
-            }
-            if (spend.isNotEmpty()) {
-                item(key = "split-title") { SectionTitle("Where it went") }
-                item(key = "split") { ChartCard { SplitBar(perCat.map { it.key to it.value }, catName) } }
-                itemsIndexed(perCat, key = { _, e -> "c-" + e.key }) { i, e ->
-                    CategoryMeter(e.key, catName[e.key] ?: "Uncategorised", e.value, spent, perCat.first().value, i, perCat.size) {
-                        nav.navigate(TxnsRoute(categoryId = e.key, month = month.toString()))
+            if (loaded == null) item(key = "loading") { Loading() } else {
+                item(key = "hero") { Hero(month, spent, prevSpent) }
+                item(key = "trend") {
+                    SectionTitle("Spending, last $MONTHS months")
+                    ChartCard {
+                        MonthBars((0 until MONTHS).map { first.plusMonths(it.toLong()) }.map { it to totals(byMonth[it].orEmpty()).expense }, month) { month = it }
                     }
                 }
-                item(key = "source") {
-                    SectionTitle("Paid from")
-                    val onCard = spend.filter { it.accountId in cardIds }.sumOf { it.amount }
-                    ChartCard { SourceSplit(spent - onCard, onCard) }
+                if (spend.isNotEmpty()) {
+                    item(key = "split-title") { SectionTitle("Where it went") }
+                    item(key = "split") { ChartCard { SplitBar(perCat.map { it.key to it.value }, catName) } }
+                    itemsIndexed(perCat, key = { _, e -> "c-" + e.key }) { i, e ->
+                        CategoryMeter(e.key, catName[e.key] ?: "Uncategorised", e.value, spent, perCat.first().value, i, perCat.size) {
+                            nav.navigate(TxnsRoute(categoryId = e.key, month = month.toString()))
+                        }
+                    }
+                    item(key = "source") {
+                        SectionTitle("Paid from")
+                        val onCard = spend.filter { it.accountId in cardIds }.sumOf { it.amount }
+                        ChartCard { SourceSplit(spent - onCard, onCard) }
+                    }
+                    item(key = "daily") {
+                        SectionTitle("Spending per day")
+                        ChartCard { DailyBars(month, spend) }
+                    }
+                } else if (loading) item(key = "loading") { Loading() } else item(key = "none") {
+                    Text("No spending in ${month.label()}.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                item(key = "daily") {
-                    SectionTitle("Spending per day")
-                    ChartCard { DailyBars(month, spend) }
-                }
-            } else item(key = "none") {
-                Text("No spending in ${month.label()}.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
+
+@Composable
+private fun Loading() = Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
 
 @Composable
 private fun Hero(month: YearMonth, spent: Long, prev: Long) {

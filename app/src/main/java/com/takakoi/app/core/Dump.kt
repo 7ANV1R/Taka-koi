@@ -4,12 +4,13 @@ private val ROW = Regex("""^Row: \d+ (?:_id=\d+, )?address=(.*?), date=(\d+), bo
 
 /** Parses `adb shell content query --uri content://sms/inbox` output. Used by debug import and local checks. */
 fun parseSmsDump(text: String): List<RawSms> {
-    val heads = ROW.findAll(text).toList()
-    return heads.mapIndexed { i, m ->
-        val end = heads.getOrNull(i + 1)?.range?.first ?: text.length
-        val body = text.substring(m.range.last + 1, end).removeSuffix("\n")
-        val sender = m.groupValues[1]
-        val date = m.groupValues[2].toLong()
-        RawSms(smsKey(sender, date, body), sender, date, body)
+    // One matcher for the whole text: findAll() makes one per row, and on Android each copies the whole text.
+    val m = ROW.toPattern().matcher(text)
+    val heads = ArrayList<Triple<Int, Int, Pair<String, Long>>>() // row start, body start, (sender, date)
+    while (m.find()) heads += Triple(m.start(), m.end(), m.group(1) to m.group(2).toLong())
+    return heads.mapIndexed { i, (_, bodyStart, sd) ->
+        val end = heads.getOrNull(i + 1)?.first ?: text.length
+        val body = text.substring(bodyStart, end).removeSuffix("\n")
+        RawSms(smsKey(sd.first, sd.second, body), sd.first, sd.second, body)
     }
 }

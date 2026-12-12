@@ -2,6 +2,8 @@ package com.takakoi.app.ledger
 
 import com.takakoi.app.core.AccountKind
 import com.takakoi.app.core.Bank
+import com.takakoi.app.core.CardStatement
+import com.takakoi.app.core.packStatements
 import com.takakoi.app.core.Channel
 import com.takakoi.app.core.Ledger
 import com.takakoi.app.core.LedgerAccount
@@ -20,7 +22,27 @@ internal data class Work(val t: LedgerTxn, val p: ParsedSms.Txn?, val bank: Bank
 /** OTP texts that name a money move rather than a shop or biller. */
 private val TRANSFER_WORDS = Regex("""transfer|npsb|beftn|rtgs|fund|card bill|credit card""", RegexOption.IGNORE_CASE)
 
-internal fun accountIdOf(bank: Bank, mask: String?) = if (bank.kind == AccountKind.CREDIT_CARD) "$bank:${mask ?: "card"}" else "$bank:main"
+/**
+ * Which account an SMS belongs to. A bank whose SMS only ever name one account number (or none) is one account,
+ * "$bank:main", so SMS without a number land there too. A bank whose SMS name two or more gets one account per
+ * number; its SMS without a number go to the number seen most often. A number seen in only one SMS (a typo, a spoofed
+ * text) doesn't make a new bank account. Cards are always "$bank:<number>".
+ * ponytail: an unnumbered SMS at a bank with 2+ accounts is a guess (most-used account). Match by balance if that ever misplaces one.
+ */
+private fun accountIds(parsed: List<Triple<RawSms, Bank, ParsedSms>>): (Bank, String?) -> String {
+    val seen = parsed.mapNotNull { (_, b, p) -> (p as? ParsedSms.Txn)?.mask?.let { b to it } }.groupingBy { it }.eachCount()
+        .entries.filter { it.key.first.kind == AccountKind.CREDIT_CARD || it.value >= 2 }
+        .sortedWith(compareBy({ -it.value }, { it.key.second })).groupBy({ it.key.first }, { it.key.second })
+    return { bank, mask ->
+        val masks = seen[bank].orEmpty()
+        val key = when {
+            bank.kind != AccountKind.CREDIT_CARD && masks.size <= 1 -> "main"
+            mask != null && mask in masks -> mask
+            else -> masks.firstOrNull() ?: "card"
+        }
+        "$bank:$key"
+    }
+}
 
 /**
  * Rebuilds every account and entry from all raw SMS plus the owner's edits. Pure and deterministic.
@@ -31,6 +53,8 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
     val parsed = sorted.mapNotNull { r -> Bank.of(r.sender)?.let { Triple(r, it, runCatching { parse(r.sender, r.body, owner) }.getOrDefault(ParsedSms.Ignore)) } }
     val otps = parsed.filter { it.second == Bank.CITY && it.third is ParsedSms.Otp }
     val usedOtps = HashSet<String>()
+    val otpAt = LongArray(otps.size) { otps[it].first.date }
+    val idOf = accountIds(parsed)
 
     val work = ArrayList<Work>()
     for ((r, bank, p) in parsed) {
@@ -38,10 +62,13 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
         var tx = p
         if (bank == Bank.CITY && tx.debit && (tx.channel == Channel.TRANSFER || tx.channel == Channel.PURCHASE)) {
             val net = tx.amount - tx.fee
-            val otp = otps.lastOrNull { (o, _, op) ->
-                op as ParsedSms.Otp
-                o.key !in usedOtps && o.date <= r.date && r.date - o.date <= 10 * MINUTE &&
-                    (abs(op.amount - tx.amount) < 100 || abs(op.amount - net) < 100) // City rounds to whole taka
+            // Newest unused OTP in the 10 minutes before this debit. Walk back from a binary search: a scan over every OTP was quadratic.
+            var otp: Triple<RawSms, Bank, ParsedSms>? = null
+            var k = firstAtOrAfter(otpAt, r.date + 1) - 1
+            while (k >= 0 && r.date - otpAt[k] <= 10 * MINUTE) {
+                val (o, _, op) = otps[k]; op as ParsedSms.Otp
+                if (o.key !in usedOtps && (abs(op.amount - tx.amount) < 100 || abs(op.amount - net) < 100)) { otp = otps[k]; break } // City rounds to whole taka
+                k--
             }
             if (otp != null) {
                 usedOtps += otp.first.key
@@ -53,7 +80,7 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
                 else tx.copy(merchant = merchant, channel = if (tx.channel == Channel.TRANSFER) Channel.PAYMENT else tx.channel)
             }
         }
-        work += baseRows(r, bank, tx, usdRatePoisha)
+        work += baseRows(r, bank, tx, idOf(bank, tx.mask), usdRatePoisha)
     }
 
     flagFakes(work)
@@ -68,15 +95,15 @@ fun buildLedger(raws: List<RawSms>, edits: Map<String, TxnEdit>, usdRatePoisha: 
     }.sortedWith(compareBy({ it.occurredAt }, { it.id }))
 
     val bills = parsed.mapNotNull { (r, _, p) -> (p as? ParsedSms.CardBill)?.let { r.date to it } }
-    val balances = parsed.mapNotNull { (r, bank, p) -> (p as? ParsedSms.BalanceOnly)?.let { Triple(accountIdOf(bank, null), r.date, it.balance) } }
+    val balances = parsed.mapNotNull { (r, bank, p) -> (p as? ParsedSms.BalanceOnly)?.let { Triple(idOf(bank, null), r.date, it.balance) } }
     return Ledger(accounts(work, bills, balances), finished)
 }
 
-private fun baseRows(r: RawSms, bank: Bank, tx: ParsedSms.Txn, usdRate: Long): List<Work> {
+private fun baseRows(r: RawSms, bank: Bank, tx: ParsedSms.Txn, accountId: String, usdRate: Long): List<Work> {
     val usd = tx.currency == "USD"
     val main = LedgerTxn(
         id = r.key,
-        accountId = accountIdOf(bank, tx.mask),
+        accountId = accountId,
         smsKey = r.key,
         kind = if (tx.debit) TxnKind.EXPENSE else TxnKind.INCOME,
         amount = when {
@@ -140,12 +167,15 @@ private fun currentBalance(id: String, work: List<Work>, balances: List<Triple<S
     return (after.maxOfOrNull { it.t.occurredAt } ?: at).coerceAtLeast(at) to bal + moved
 }
 
-private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill>>, balances: List<Triple<String, Long, Long>>): List<LedgerAccount> =
-    work.filter { it.p != null }.groupBy { it.t.accountId }.map { (id, ws) ->
+private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill>>, balances: List<Triple<String, Long, Long>>): List<LedgerAccount> {
+    val groups = work.filter { it.p != null }.groupBy { it.t.accountId }
+    val perBank = groups.values.groupingBy { it.first().bank }.eachCount()
+    return groups.map { (id, ws) ->
         val bank = ws.first().bank
-        val mask = ws.mapNotNull { it.p?.mask }.lastOrNull()
+        val mask = ws.mapNotNull { it.p?.mask }.groupingBy { it }.eachCount().maxWithOrNull(compareBy({ it.value }, { it.key }))?.key
         val now = currentBalance(id, work, balances)
-        val (billAt, bill) = (if (bank.kind == AccountKind.CREDIT_CARD) bills.lastOrNull { it.second.mask == mask } else null) ?: (0L to null)
+        val mine = if (bank.kind == AccountKind.CREDIT_CARD) bills.filter { it.second.mask == mask } else emptyList()
+        val (billAt, bill) = mine.lastOrNull() ?: (0L to null)
         // What's still owed: the statement's due minus card payments that arrived after it.
         val paid = ws.filter { it.p?.channel == Channel.CARD_PAYMENT && it.t.occurredAt > billAt }.sumOf { it.t.amount }
         val swiped = work.filter {
@@ -154,9 +184,12 @@ private fun accounts(work: List<Work>, bills: List<Pair<Long, ParsedSms.CardBill
         LedgerAccount(
             id = id, bank = bank, mask = mask,
             kind = bank.kind,
-            name = bank.label,
+            // Two accounts at one bank need their numbers to tell apart, on every screen.
+            name = if ((perBank[bank] ?: 0) > 1 && mask != null) "${bank.label} ••$mask" else bank.label,
             lastBalance = now?.second, lastBalanceAt = now?.first,
             totalDue = bill?.let { maxOf(0, it.totalDue - paid) }, minDue = bill?.let { maxOf(0, it.minDue - paid) }, dueDate = bill?.dueDate,
             owed = bill?.let { maxOf(0, it.totalDue + swiped - paid) },
+            bills = packStatements(mine.map { (at, b) -> CardStatement(at, b.totalDue, b.minDue, b.dueDate) }),
         )
-    }.sortedBy { it.bank.ordinal }
+    }.sortedWith(compareBy({ it.bank.ordinal }, { it.mask }))
+}

@@ -107,12 +107,13 @@ fun HomeScreen(nav: NavHostController) {
     val month = YearMonth.now()
     val accounts by remember { repo.accounts() }.collectAsStateWithLifecycle(null)
     // This month and last month together: a salary that lands on the 28th belongs to last month's column.
-    val twoMonths by remember(month) { repo.txns(month.minusMonths(1).startMillis(), month.endMillis()) }.collectAsStateWithLifecycle(emptyList())
+    val twoMonths by remember(month) { repo.txns(month.minusMonths(1).startMillis(), month.endMillis()) }.collectAsStateWithLifecycle(null)
     val recentFrom = remember { System.currentTimeMillis() - 45L * 24 * 3600 * 1000 }
     val recent by remember { repo.txns(recentFrom, Long.MAX_VALUE) }.collectAsStateWithLifecycle(emptyList())
     val categories by remember { repo.categories() }.collectAsStateWithLifecycle(emptyList())
     val owner by repo.owner.collectAsStateWithLifecycle()
     val syncing by repo.syncing.collectAsStateWithLifecycle()
+    val tooBig by repo.tooBig.collectAsStateWithLifecycle()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var menu by remember { mutableStateOf(false) }
 
@@ -154,18 +155,25 @@ fun HomeScreen(nav: NavHostController) {
                 list.isEmpty() -> EmptyState()
                 else -> {
                     val all = list.map { it.a }
-                    val cash = all.filter { it.kind != AccountKind.CREDIT_CARD }.sortedBy { it.bank.ordinal }
+                    val cash = all.filter { it.kind != AccountKind.CREDIT_CARD }.sortedWith(compareBy({ it.bank.ordinal }, { it.mask }))
                     val cards = all.filter { it.kind == AccountKind.CREDIT_CARD }
                     val catName = categories.associate { it.id to it.name }
                     val accName = all.associate { it.id to it.name }
                     val latest = recent.map { it.t }.filterNot { it.isSecondSide || (it.kind == TxnKind.UNMATCHED && it.excluded) }.take(5)
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = barPadding())) {
                         if (owner.walletNumbers.isEmpty() && owner.names.isEmpty()) item(key = "setup") { SetupPrompt { nav.navigate(SettingsRoute) } }
+                        if (tooBig) item(key = "too-big") {
+                            Text("Your phone ran out of memory reading all your SMS. The newest ones may be missing.",
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error)
+                        }
                         item(key = "worth") { NetWorth(cash) }
-                        item(key = "months") { Months(month, twoMonths.map { it.t }) { nav.goTab(InsightsRoute) } }
+                        // Not until its query is back: an empty list would flash ৳0.
+                        twoMonths?.let { m -> item(key = "months") { Months(month, m.map { it.t }) { nav.goTab(InsightsRoute) } } }
                         item(key = "acc-title") { SectionTitle("Banks & wallets") }
                         itemsIndexed(cash, key = { _, a -> a.id }) { i, a ->
-                            AccountRow(a, i, cash.size, Modifier.animateItem()) { nav.navigate(AccountRoute(a.id)) }
+                            // A bank with 2+ accounts: its rows sit together, each with its number.
+                            val shared = cash.count { it.bank == a.bank } > 1
+                            AccountRow(a, shared, i, cash.size, Modifier.animateItem()) { nav.navigate(AccountRoute(a.id)) }
                         }
                         if (latest.isNotEmpty()) item(key = "recent-title") {
                             SectionTitle("Recent") {
@@ -265,7 +273,7 @@ private fun Figure(modifier: Modifier, icon: androidx.compose.ui.graphics.vector
 }
 
 @Composable
-private fun AccountRow(a: LedgerAccount, index: Int, count: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun AccountRow(a: LedgerAccount, shared: Boolean, index: Int, count: Int, modifier: Modifier, onClick: () -> Unit) {
     val accent = a.bank.accent()
     ListItem(
         onClick = onClick,
@@ -273,12 +281,15 @@ private fun AccountRow(a: LedgerAccount, index: Int, count: Int, modifier: Modif
         shapes = ListItemDefaults.segmentedShapes(index, count),
         colors = segColors(),
         leadingContent = { ShapeIcon(accountIcon(a.kind), accent.copy(alpha = 0.18f), accent, 48.dp, 22.dp) },
-        supportingContent = { a.lastBalanceAt?.let { Text("As of ${stamp(it)}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        supportingContent = {
+            val line = listOfNotNull(a.mask?.takeIf { shared }?.let { "•• $it" }, a.lastBalanceAt?.let { "As of ${stamp(it)}" }).joinToString(" · ")
+            if (line.isNotEmpty()) Text(line, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        },
         trailingContent = {
             a.lastBalance?.let { MoneyText(it, MaterialTheme.typography.titleMediumEmphasized, before = if (it < 0) "−" else "") }
                 ?: Text("—", style = MaterialTheme.typography.titleMediumEmphasized)
         },
-    ) { Text(a.name, style = MaterialTheme.typography.titleMediumEmphasized) }
+    ) { Text(a.bank.label, style = MaterialTheme.typography.titleMediumEmphasized) }
 }
 
 @Composable
