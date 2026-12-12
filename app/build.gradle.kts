@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -19,10 +21,27 @@ android {
         versionName = "1.0"
     }
 
+    // Release key and passwords live in local.properties (git-ignored), never in this file.
+    val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+    signingConfigs {
+        if (local.getProperty("RELEASE_STORE_FILE") != null) create("release") {
+            storeFile = file(local.getProperty("RELEASE_STORE_FILE"))
+            storePassword = local.getProperty("RELEASE_STORE_PASSWORD")
+            keyAlias = local.getProperty("RELEASE_KEY_ALIAS")
+            keyPassword = local.getProperty("RELEASE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
+        // Opt-in perf build: `./gradlew assembleDebug -Pperf` installs beside the real app as com.takakoi.app.perf,
+        // not debuggable so timings are close to release.
+        if (providers.gradleProperty("perf").isPresent) getByName("debug") { applicationIdSuffix = ".perf"; isDebuggable = false }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
+            // `-Pcheck`: the same release build as com.takakoi.app.check, to smoke-test R8 beside the installed app.
+            if (providers.gradleProperty("check").isPresent) applicationIdSuffix = ".check"
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
@@ -36,6 +55,7 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.activity.compose)
+    implementation(libs.splashscreen)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.navigation.compose)

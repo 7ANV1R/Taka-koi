@@ -1,7 +1,13 @@
 package com.takakoi.app.ui.onboarding
 
-import com.takakoi.app.ui.Lu
 import android.Manifest
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.takakoi.app.R
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -19,13 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PermissionScreen(onGranted: () -> Unit) {
     val context = LocalContext.current
@@ -49,8 +50,9 @@ fun PermissionScreen(onGranted: () -> Unit) {
         Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(112.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
-            Icon(Lu.Message, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        // The app icon: its foreground layer is 108dp with the visible part in the middle 72dp, so draw it 1.5× and clip.
+        Box(Modifier.size(112.dp).clip(RoundedCornerShape(32.dp)).background(Color(0xFF0F6B47)), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(168.dp))
         }
         Spacer(Modifier.height(32.dp))
         Text("Taka Koi reads your bank SMS", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)

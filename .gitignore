@@ -9,3 +9,5 @@ captures/
 .private/
 .superpowers/
 docs/superpowers/
+*.jks
+*.keystore
