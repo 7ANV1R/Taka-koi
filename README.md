@@ -35,24 +35,4 @@ Android blocks SMS access for apps installed from a file. If it says "App was de
 2. Tap **⋮** at the top right, then **Allow restricted settings**.
 3. Open Taka Koi and tap **Allow SMS access**.
 
-## Build
-
-You need Android Studio or the Android SDK, and JDK 17 or newer.
-
-```sh
-./gradlew assembleDebug        # debug build
-./gradlew testDebugUnitTest    # unit tests
-```
-
-A release build needs your own signing key. Add these lines to `local.properties`, which git ignores:
-
-```properties
-RELEASE_STORE_FILE=../your-key.jks
-RELEASE_STORE_PASSWORD=...
-RELEASE_KEY_ALIAS=...
-RELEASE_KEY_PASSWORD=...
-```
-
-Then run `./gradlew assembleRelease`.
-
 Built with Kotlin, Jetpack Compose (Material 3 Expressive) and Room. It runs on Android 8.0 and newer.

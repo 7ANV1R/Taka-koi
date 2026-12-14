@@ -17,8 +17,9 @@ android {
         applicationId = "com.takakoi.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // CI passes -PversionCode / -PversionName so each release is a newer version.
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("versionName").orNull ?: "1.0"
     }
 
     // Release key and passwords live in local.properties (git-ignored), never in this file.
