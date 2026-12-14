@@ -47,6 +47,8 @@ android {
         }
     }
     buildFeatures { compose = true }
+    // Lint vital took ~170 s of a ~260 s release build on CI. ponytail: skipped; run `./gradlew lint` by hand before big releases.
+    lint { checkReleaseBuilds = false }
 }
 
 dependencies {

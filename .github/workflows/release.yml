@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE'] # docs-only pushes don't need a new APK
 
 permissions:
   contents: write
@@ -28,9 +29,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest
-
       - name: Set up release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -48,9 +46,10 @@ jobs:
           printf 'RELEASE_STORE_FILE=../release.jks\nRELEASE_STORE_PASSWORD=%s\nRELEASE_KEY_ALIAS=%s\nRELEASE_KEY_PASSWORD=%s\n' \
             "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > local.properties
 
-      - name: Build signed APK
+      # One Gradle run: tests and the release build share the daemon and run side by side. A failing test stops it here.
+      - name: Test and build signed APK
         run: |
-          ./gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION
           # Without a signing config AGP writes app-release-unsigned.apk, so this path only exists when signed.
           apk=app/build/outputs/apk/release/app-release.apk
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify "$apk"
