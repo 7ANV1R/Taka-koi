@@ -36,3 +36,7 @@ Android blocks SMS access for apps installed from a file. If it says "App was de
 3. Open Taka Koi and tap **Allow SMS access**.
 
 Built with Kotlin, Jetpack Compose (Material 3 Expressive) and Room. It runs on Android 8.0 and newer.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
