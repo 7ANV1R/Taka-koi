@@ -94,7 +94,7 @@ private fun inferTransferIn(work: MutableList<Work>, checkpoint: Work, gap: Long
     val out = work.filter { w ->
         val p = w.p ?: return@filter false
         val t = w.t
-        // A send that names a wallet ("bKash ••1392") can only land in that wallet's account.
+        // A send that names a wallet ("bKash ••0077") can only land in that wallet's account.
         val wallet = Bank.entries.firstOrNull { it.kind == com.takakoi.app.core.AccountKind.WALLET && p.counterparty?.startsWith(it.label, ignoreCase = true) == true }
         val target = wallet == null || checkpoint.bank == wallet
         t.kind == TxnKind.TRANSFER_OUT && p.ownTarget && t.transferGroupId !in received && t.accountId != here.accountId && target &&

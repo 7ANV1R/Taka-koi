@@ -13,25 +13,25 @@ class ParsersTest {
 
     // ---- City Bank
     @Test fun cityCitytouch() = assertEquals(
-        ParsedSms.Txn(debit = true, amount = 18000, balanceAfter = 1661500, mask = "4001", channel = Channel.TRANSFER),
-        parse("CITY BANK", "11-Dec-2026\nCITYTOUCH TXN\nTk. 180 Withdrawal\nTk. 16,615 Balance\nA/C: 2304***4001\nPlease rate us: https://x.y/s/abc"),
+        ParsedSms.Txn(debit = true, amount = 18000, balanceAfter = 1661500, mask = "7070", channel = Channel.TRANSFER),
+        parse("CITY BANK", "11-Dec-2026\nCITYTOUCH TXN\nTk. 180 Withdrawal\nTk. 16,615 Balance\nA/C: 1111***7070\nPlease rate us: https://x.y/s/abc"),
     )
 
     @Test fun cityNpsbFee() {
-        val t = txn("CITY BANK", "28-Oct-2026\nCITYTOUCH TXN\nTk. 25,010 Withdrawal\nTk. 33,461 Balance\nA/C: 2304***4001\nNPSB Fee: Tk 10")
+        val t = txn("CITY BANK", "28-Oct-2026\nCITYTOUCH TXN\nTk. 25,010 Withdrawal\nTk. 33,461 Balance\nA/C: 1111***7070\nNPSB Fee: Tk 10")
         assertEquals(2501000L, t.amount); assertEquals(1000L, t.fee); assertEquals(Channel.TRANSFER, t.channel)
     }
 
-    @Test fun cityAtm() = assertEquals(Channel.ATM, txn("CITY BANK", "10-Dec-2026\nATM TXN\nTk. 5,000 Withdrawal\nTk. 16,795 Balance\nA/C: 2304***4001").channel)
+    @Test fun cityAtm() = assertEquals(Channel.ATM, txn("CITY BANK", "10-Dec-2026\nATM TXN\nTk. 5,000 Withdrawal\nTk. 16,795 Balance\nA/C: 1111***7070").channel)
 
     @Test fun cityPos() {
-        val t = txn("CITY BANK", "29-Jun-2026\nE-COMM/POS TXN\nTk. 372 Purchased\nTk. 107 Balance\nA/C: 2304***4001")
+        val t = txn("CITY BANK", "29-Jun-2026\nE-COMM/POS TXN\nTk. 372 Purchased\nTk. 107 Balance\nA/C: 1111***7070")
         assertEquals(true, t.debit); assertEquals(Channel.PURCHASE, t.channel); assertEquals(37200L, t.amount); assertEquals(10700L, t.balanceAfter)
     }
 
     @Test fun cityDeposit() = assertEquals(
-        ParsedSms.Txn(debit = false, amount = 5000000, balanceAfter = 5012800, mask = "4001", channel = Channel.DEPOSIT),
-        parse("CITY BANK", "30-Nov-2026\nTk. 50,000 Deposit\nTk. 50,128 Balance\nA/C: 2304***4001"),
+        ParsedSms.Txn(debit = false, amount = 5000000, balanceAfter = 5012800, mask = "7070", channel = Channel.DEPOSIT),
+        parse("CITY BANK", "30-Nov-2026\nTk. 50,000 Deposit\nTk. 50,128 Balance\nA/C: 1111***7070"),
     )
 
     @Test fun cityOtpMerchant() = assertEquals(
@@ -46,11 +46,11 @@ class ParsersTest {
 
     @Test fun cityCardOtp() = assertEquals(
         ParsedSms.Otp(41930, "Foodpanda Bangladesh Limited"),
-        parse("CITY BANK", "For BDT 419.30 transaction at Foodpanda Bangladesh Limited, OTP is 1234 for Card 371**033. Expires in 2 minutes. Don't input OTP if amount doesn't match. Details:16234"),
+        parse("CITY BANK", "For BDT 419.30 transaction at Foodpanda Bangladesh Limited, OTP is 1234 for Card 512**070. Expires in 2 minutes. Don't input OTP if amount doesn't match. Details:16234"),
     )
 
     @Test fun cityDps() {
-        val t = txn("CITY BANK", "Dear Customer,\nYour DPS account XXX1234**004  for Installment Amount BDT 7,000.00 has been closed and fund has been credited to your desired Account.")
+        val t = txn("CITY BANK", "Dear Customer,\nYour DPS account XXX1234**909  for Installment Amount BDT 7,000.00 has been closed and fund has been credited to your desired Account.")
         assertEquals(false, t.debit); assertEquals(700000L, t.amount); assertEquals(Channel.DPS, t.channel); assertEquals(null, t.balanceAfter)
     }
 
@@ -58,28 +58,28 @@ class ParsersTest {
 
     // ---- StanChart
     @Test fun scWithdrawn() = assertEquals(
-        ParsedSms.Txn(debit = true, amount = 500000, balanceAfter = 1459590, mask = "0501", channel = Channel.ATM),
-        parse("StanChartBD", "Dear Client, BDT 5,000.00 was withdrawn from Acc. ending xxxxxxx0501 on 03-Dec-26. Your available balance is now BDT 14,595.90"),
+        ParsedSms.Txn(debit = true, amount = 500000, balanceAfter = 1459590, mask = "8080", channel = Channel.ATM),
+        parse("StanChartBD", "Dear Client, BDT 5,000.00 was withdrawn from Acc. ending xxxxxxx8080 on 03-Dec-26. Your available balance is now BDT 14,595.90"),
     )
 
     @Test fun scAtmNoBalance() {
-        val t = txn("StanChartBD", "Dear Client, BDT 20000.00 were withdrawn from Account No. xxxxxxx0501 on 01-Dec-26 using an ATM. Thank you for using our VISA Debit Card!")
-        assertEquals(2000000L, t.amount); assertEquals(Channel.ATM, t.channel); assertEquals(null, t.balanceAfter); assertEquals("0501", t.mask)
+        val t = txn("StanChartBD", "Dear Client, BDT 20000.00 were withdrawn from Account No. xxxxxxx8080 on 01-Dec-26 using an ATM. Thank you for using our VISA Debit Card!")
+        assertEquals(2000000L, t.amount); assertEquals(Channel.ATM, t.channel); assertEquals(null, t.balanceAfter); assertEquals("8080", t.mask)
     }
 
     @Test fun scDeposit() = assertEquals(
-        ParsedSms.Txn(debit = false, amount = 700000, balanceAfter = 8959590, mask = "0501", channel = Channel.DEPOSIT),
-        parse("StanChartBD", "Dear Client, BDT 7,000.00 was deposited to Acc. ending xxxxxxx0501 on 30-Nov-26. Available balance is now BDT 89,595.90. For enquiries, please call 16233."),
+        ParsedSms.Txn(debit = false, amount = 700000, balanceAfter = 8959590, mask = "8080", channel = Channel.DEPOSIT),
+        parse("StanChartBD", "Dear Client, BDT 7,000.00 was deposited to Acc. ending xxxxxxx8080 on 30-Nov-26. Available balance is now BDT 89,595.90. For enquiries, please call 16233."),
     )
 
     @Test fun scDebited() = assertEquals(
-        ParsedSms.Txn(debit = true, amount = 564882, balanceAfter = 88590, mask = "0501", channel = Channel.PAYMENT),
-        parse("StanChartBD", "Dear Client, BDT 5,648.82 was debited from Acc. ending xxxxxxx0501 on 28-Nov-26. Available balance is now BDT 885.90. For enquiries, please call 16233."),
+        ParsedSms.Txn(debit = true, amount = 321000, balanceAfter = 123450, mask = "8080", channel = Channel.PAYMENT),
+        parse("StanChartBD", "Dear Client, BDT 3,210.00 was debited from Acc. ending xxxxxxx8080 on 28-Nov-26. Available balance is now BDT 1,234.50. For enquiries, please call 16233."),
     )
 
     @Test fun scCardPurchase() = assertEquals(
         ParsedSms.Txn(debit = true, amount = 38300, merchant = "Foodpanda Bangladesh Li", channel = Channel.PURCHASE),
-        parse("StanChartBD", "Dear Client, BDT 383.00 have been paid at Foodpanda Bangladesh Li using VISA Debit Card No. 4706xxxxxxxx9128 on 22-Jul-26."),
+        parse("StanChartBD", "Dear Client, BDT 383.00 have been paid at Foodpanda Bangladesh Li using VISA Debit Card No. 4000xxxxxxxx3232 on 22-Jul-26."),
     )
 
     @Test fun scNpsOwn() = assertEquals(
@@ -92,72 +92,72 @@ class ParsersTest {
         assertEquals(false, t.ownTarget); assertEquals("Jane Doe", t.counterparty); assertEquals(200000L, t.amount)
     }
 
-    @Test fun scEtacIgnored() = assertEquals(Ignore, parse("StanChartBD", "Your Online Transaction to -, 1234567894001 in Online Banking initiated. Your eTAC is 123456. If you have not performed this, please contact the bank."))
-    @Test fun scReminderIgnored() = assertEquals(Ignore, parse("StanChartBD", "This is gentle reminder to pay your StanChart Personal Loan's instalment of BDT 5648.82 on due date. For queries please contact 16233."))
+    @Test fun scEtacIgnored() = assertEquals(Ignore, parse("StanChartBD", "Your Online Transaction to -, 1234567897070 in Online Banking initiated. Your eTAC is 123456. If you have not performed this, please contact the bank."))
+    @Test fun scReminderIgnored() = assertEquals(Ignore, parse("StanChartBD", "This is gentle reminder to pay your StanChart Personal Loan's instalment of BDT 3210.00 on due date. For queries please contact 16233."))
 
     // ---- EBL
     @Test fun eblPurchase() = assertEquals(
-        ParsedSms.Txn(debit = true, amount = 37525, balanceAfter = 10739776, mask = "0966", merchant = "Foodpanda Limi", channel = Channel.PURCHASE),
-        parse("EBL", "EBL CARDS: Purchase txn BDT 375.25 from Foodpanda Limi12345671111. Card 1234561353**0966 on 07-Dec-26 06:01:26 PM BST. Balance: BDT 107397.76. EBL Helpline 16230"),
+        ParsedSms.Txn(debit = true, amount = 37525, balanceAfter = 10739776, mask = "4321", merchant = "Foodpanda Limi", channel = Channel.PURCHASE),
+        parse("EBL", "EBL CARDS: Purchase txn BDT 375.25 from Foodpanda Limi12345671111. Card 5210771100**4321 on 07-Dec-26 06:01:26 PM BST. Balance: BDT 107397.76. EBL Helpline 16230"),
     )
 
     @Test fun eblPurchaseMerchantWithSpaces() =
-        assertEquals("TASTY TREAT DHAKA BD", txn("EBL", "EBL CARDS: Purchase txn BDT 900 from TASTY TREAT DHAKA BD. Card 1234561353**0966 on 06-Dec-26 07:45:04 PM BST. Balance: BDT 107773.01. EBL Helpline 16230").merchant)
+        assertEquals("TASTY TREAT DHAKA BD", txn("EBL", "EBL CARDS: Purchase txn BDT 900 from TASTY TREAT DHAKA BD. Card 5210771100**4321 on 06-Dec-26 07:45:04 PM BST. Balance: BDT 107773.01. EBL Helpline 16230").merchant)
 
     @Test fun eblPayment() = assertEquals(
-        ParsedSms.Txn(debit = false, amount = 2533272, balanceAfter = 10130801, mask = "0966", channel = Channel.CARD_PAYMENT),
-        parse("EBL", "EBL CARDS: Payment of BDT 25332.72 credited to Card 1234561353**0966 on 01-Dec-26 11:00:53 AM. Balance: BDT 101308.01. Thank You. EBL Helpline 16230"),
+        ParsedSms.Txn(debit = false, amount = 2533272, balanceAfter = 10130801, mask = "4321", channel = Channel.CARD_PAYMENT),
+        parse("EBL", "EBL CARDS: Payment of BDT 25332.72 credited to Card 5210771100**4321 on 01-Dec-26 11:00:53 AM. Balance: BDT 101308.01. Thank You. EBL Helpline 16230"),
     )
 
     @Test fun eblBill() = assertEquals(
-        ParsedSms.CardBill("0966", 2533271, 851028, "10-DEC-26"),
-        parse("EBL", "Monthly bill 1234561353******0966 NOV2026; Total Due: BDT 25332.71, Min Due: BDT 8510.28, Last Pmt: 10-DEC-26. Statement link https://x.y"),
+        ParsedSms.CardBill("4321", 2533271, 851028, "10-DEC-26"),
+        parse("EBL", "Monthly bill 5210771100******4321 NOV2026; Total Due: BDT 25332.71, Min Due: BDT 8510.28, Last Pmt: 10-DEC-26. Statement link https://x.y"),
     )
 
-    @Test fun eblOtpIgnored() = assertEquals(Ignore, parse("EBL", "The OTP request is for a transaction at Foodpanda Bangla. To complete your transaction BDT 375.25 at Foodpanda Bangla with Card#441***966, use OTP: 123456 . Helpline: 16230"))
+    @Test fun eblOtpIgnored() = assertEquals(Ignore, parse("EBL", "The OTP request is for a transaction at Foodpanda Bangla. To complete your transaction BDT 375.25 at Foodpanda Bangla with Card#521***321, use OTP: 123456 . Helpline: 16230"))
 
     // ---- IBBL
     @Test fun ibblPurchase() = assertEquals(
         ParsedSms.Txn(debit = true, amount = 63900, balanceAfter = 199209, merchant = "GOOGLE *YouTube", channel = Channel.PURCHASE),
-        parse("IBBL", "Dear IBB PLC CH\nPurchased 639.00 BDT\nat GOOGLE *YouTube, US\non 06.12.26 10:49\nCard ***5772\nAvl Bal: 1992.09 BDT\nHelp:16259\n\nPlease avoid gambling sites & illegal loan apps"),
+        parse("IBBL", "Dear IBB PLC CH\nPurchased 639.00 BDT\nat GOOGLE *YouTube, US\non 06.12.26 10:49\nCard ***1357\nAvl Bal: 1992.09 BDT\nHelp:16259\n\nPlease avoid gambling sites & illegal loan apps"),
     )
 
     @Test fun ibblUsd() {
-        val t = txn("IBBL", "Dear IBB PLC CH\nPurchased 0.91 USD\nat STEAMGAMES.COM 4259522985, US\non 29.11.26 00:10\nCard ***5772\nAvl Bal: 2653.14 BDT\nHelp:16259")
+        val t = txn("IBBL", "Dear IBB PLC CH\nPurchased 0.91 USD\nat STEAMGAMES.COM 4259522985, US\non 29.11.26 00:10\nCard ***1357\nAvl Bal: 2653.14 BDT\nHelp:16259")
         assertEquals(91L, t.amount); assertEquals("USD", t.currency); assertEquals(265314L, t.balanceAfter); assertEquals("STEAMGAMES.COM", t.merchant)
     }
 
     @Test fun ibblWithdrawn() {
-        val t = txn("IBBL", "Dear IBB PLC CH\nWithdrawn 1000.00 BDT\nATM/CRM: IBBL1088\nat 06.12.26 17:44\nCard ***5772\nAvl Bal: 972.09 BDT\nHelp:16259")
+        val t = txn("IBBL", "Dear IBB PLC CH\nWithdrawn 1000.00 BDT\nATM/CRM: IBBL1088\nat 06.12.26 17:44\nCard ***1357\nAvl Bal: 972.09 BDT\nHelp:16259")
         assertEquals(Channel.ATM, t.channel); assertEquals(100000L, t.amount); assertEquals(97209L, t.balanceAfter)
     }
 
     @Test fun ibblCredited() = assertEquals(
         ParsedSms.Txn(debit = false, amount = 4500000, balanceAfter = 4567919, channel = Channel.DEPOSIT),
-        parse("IBBL", "Dear Customer ATM Tk 45000 has been credited to A/C174**12346606 Balance Tk.45679.19 Islami Bank Help:1234561090,16259"),
+        parse("IBBL", "Dear Customer ATM Tk 45000 has been credited to A/C209**55550000 Balance Tk.45679.19 Islami Bank Help:16259,16259"),
     )
 
     @Test fun ibblCharge() = assertEquals(
         ParsedSms.Txn(debit = true, amount = 34500, balanceAfter = 74709, channel = Channel.BANK_CHARGE, merchant = "Card Renew Charge"),
-        parse("IBBL", "Dear Customer Card Renew Charge: Tk 345 has been debited from A/C174**12346606 Balance Tk.747.09 Islami Bank Help:1234561090,16259"),
+        parse("IBBL", "Dear Customer Card Renew Charge: Tk 345 has been debited from A/C209**55550000 Balance Tk.747.09 Islami Bank Help:16259,16259"),
     )
 
     @Test fun ibblCellfinOwn() = assertEquals(
-        ParsedSms.Txn(debit = true, amount = 28000, channel = Channel.TRANSFER, counterparty = "bKash ••1392", ownTarget = true),
-        parse(ME, "IBBL", "CellFin\nSend Money bKash Successful.\nFrom: 1234567896606\nbKash Wallet: 01700001392\nAmount: 280.00"),
+        ParsedSms.Txn(debit = true, amount = 28000, channel = Channel.TRANSFER, counterparty = "bKash ••0077", ownTarget = true),
+        parse(ME, "IBBL", "CellFin\nSend Money bKash Successful.\nFrom: 1234567890000\nbKash Wallet: 01700000077\nAmount: 280.00"),
     )
 
     @Test fun ibblCellfinOther() {
-        val t = txn("IBBL", "CellFin\nSend Money bKash Successful.\nFrom: 1234567896606\nbKash Wallet: 01700003986\nAmount: 260.00")
-        assertEquals(false, t.ownTarget); assertEquals("bKash ••3986", t.counterparty)
+        val t = txn("IBBL", "CellFin\nSend Money bKash Successful.\nFrom: 1234567890000\nbKash Wallet: 01700000088\nAmount: 260.00")
+        assertEquals(false, t.ownTarget); assertEquals("bKash ••0088", t.counterparty)
     }
 
     @Test fun ibblBalanceOnly() = assertEquals(
         ParsedSms.BalanceOnly(696337),
-        parse("IBBL", "Dear IBBPLC customer, Your A/C *MSA-39166* at Bhola Br., Bhola., as on 30/06/2026 at 11:59 PM Balance is 6963.37, Helpline-16259"),
+        parse("IBBL", "Dear IBBPLC customer, Your A/C *MSA-10001* at Main Br., Dhaka., as on 30/06/2026 at 11:59 PM Balance is 6963.37, Helpline-16259"),
     )
 
-    @Test fun islamiOtpIgnored() = assertEquals(Ignore, parse("IslamiBank", "123456 is your OTP for your e-Com transaction using IBBL card 5772 for BDT 851.00. This OTP will expire in 5 minutes. Helpline: 16259"))
+    @Test fun islamiOtpIgnored() = assertEquals(Ignore, parse("IslamiBank", "123456 is your OTP for your e-Com transaction using IBBL card 1357 for BDT 851.00. This OTP will expire in 5 minutes. Helpline: 16259"))
     @Test fun ibblFeedbackIgnored() = assertEquals(Ignore, parse("IBBL", "IBBPLC Contact Center feedback: 1=Excellent 2=Good. Please reply with a number (1-5). Code: ABC (30 min). Thank you."))
 
     // ---- bKash
@@ -199,7 +199,7 @@ class ParsersTest {
     @Test fun cityPromoSenderIgnored() = assertEquals(Ignore, parse("CITY BANK.", "Tk. 500 voucher"))
 
     @Test fun ownWalletNeedsTheOwnerToSayItIsTheirs() {
-        val body = "CellFin\nSend Money bKash Successful.\nFrom: 1234567896606\nbKash Wallet: 01700001392\nAmount: 280.00"
+        val body = "CellFin\nSend Money bKash Successful.\nFrom: 1234567890000\nbKash Wallet: 01700000077\nAmount: 280.00"
         assertEquals(false, (parse("IBBL", body, Owner()) as ParsedSms.Txn).ownTarget)
         assertEquals(true, (parse(ME, "IBBL", body) as ParsedSms.Txn).ownTarget)
     }

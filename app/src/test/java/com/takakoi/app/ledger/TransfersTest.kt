@@ -47,7 +47,7 @@ class TransfersTest {
     }
 
     @Test fun cellfinOwnWalletOneSided() {
-        val t = ledger(cellfin(0, "140.00", "01700001392")).single()
+        val t = ledger(cellfin(0, "140.00", "01700000077")).single()
         assertEquals(TRANSFER_OUT, t.kind); assertFalse(t.countsInTotals)
     }
 
@@ -57,7 +57,7 @@ class TransfersTest {
     }
 
     @Test fun cellfinOtherWallet() {
-        val t = ledger(cellfin(0, "260.00", "01700003986")).single()
+        val t = ledger(cellfin(0, "260.00", "01700000088")).single()
         assertEquals(EXPENSE, t.kind); assertEquals("send", t.categoryId); assertTrue(t.countsInTotals)
     }
 

@@ -60,7 +60,7 @@ class ReconcileTest {
         val l = ledger(cityOut(0, "180", "16,795"), cityOut(10, "180", "16,615"), eblBuy(20, "900", "X", "107773.01"), eblBill(30, "25332.71", "8510.28", "10-DEC-26"))
         val city = l.accounts.single { it.id == "CITY:main" }
         assertEquals(1661500L, city.lastBalance); assertEquals(T0 + 10 * MIN, city.lastBalanceAt)
-        val ebl = l.accounts.single { it.id == "EBL:0966" }
+        val ebl = l.accounts.single { it.id == "EBL:4321" }
         assertEquals(10777301L, ebl.lastBalance); assertEquals(2533271L, ebl.totalDue); assertEquals(851028L, ebl.minDue); assertEquals("10-DEC-26", ebl.dueDate)
     }
 
@@ -86,7 +86,7 @@ class ReconcileTest {
     }
 
     @Test fun oneSidedTransferInferredFromBalance() {
-        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), cellfin(10, "140.00", "01700001392"), bkashPay(20, "50.00", "DTCA", "189.50")).txns
+        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), cellfin(10, "140.00", "01700000077"), bkashPay(20, "50.00", "DTCA", "189.50")).txns
         val inferred = t.single { it.kind == TxnKind.TRANSFER_IN }
         assertEquals("BKASH:main", inferred.accountId); assertEquals(14000L, inferred.amount)
         assertEquals(t.single { it.kind == TxnKind.TRANSFER_OUT }.transferGroupId, inferred.transferGroupId)
@@ -95,27 +95,27 @@ class ReconcileTest {
 
     @Test fun inferredWhenSenderSmsArrivesLate() {
         // real: bKash balance SMS 19:04, CellFin SMS 19:05
-        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), bkashPay(20, "50.00", "DTCA", "189.50"), cellfin(21, "140.00", "01700001392")).txns
+        val t = ledger(bkashPay(0, "107.00", "Grameenphone Ltd", "99.50"), bkashPay(20, "50.00", "DTCA", "189.50"), cellfin(21, "140.00", "01700000077")).txns
         assertEquals(14000L, t.single { it.kind == TxnKind.TRANSFER_IN }.amount)
         assertTrue(t.none { it.kind == TxnKind.UNMATCHED })
     }
 
     @Test fun billPaidAfterStatementShowsNothingDue() {
         val l = ledger(eblBill(0, "25332.71", "8510.28", "10-DEC-26"), eblPay(60, "25332.72", "101308.01"))
-        val ebl = l.accounts.single { it.id == "EBL:0966" }
+        val ebl = l.accounts.single { it.id == "EBL:4321" }
         assertEquals(0L, ebl.totalDue); assertEquals(0L, ebl.minDue)
     }
 
     @Test fun partPaymentLowersDue() {
         val l = ledger(eblBill(0, "25332.71", "8510.28", "10-DEC-26"), eblPay(60, "10000.00", "90000.00"))
-        val ebl = l.accounts.single { it.id == "EBL:0966" }
+        val ebl = l.accounts.single { it.id == "EBL:4321" }
         assertEquals(1533271L, ebl.totalDue); assertEquals(0L, ebl.minDue)
     }
 
     @Test fun cardOwesUnpaidBillPlusNewSwipes() {
         val bill = eblBill(0, "25332.71", "8510.28", "10-DEC-26")
         val buy = eblBuy(30, "1,000.00", "SHOP", "100000.00")
-        assertEquals(2633271L, ledger(bill, buy).accounts.single { it.id == "EBL:0966" }.owed)
-        assertEquals(100000L, ledger(bill, buy, eblPay(60, "25332.71", "125332.71")).accounts.single { it.id == "EBL:0966" }.owed)
+        assertEquals(2633271L, ledger(bill, buy).accounts.single { it.id == "EBL:4321" }.owed)
+        assertEquals(100000L, ledger(bill, buy, eblPay(60, "25332.71", "125332.71")).accounts.single { it.id == "EBL:4321" }.owed)
     }
 }

@@ -56,15 +56,15 @@ class LedgerCoreTest {
     }
 
     @Test fun dpsExcluded() {
-        val l = testLedger(listOf(sms("CITY BANK", 0, "Dear Customer,\nYour DPS account XXX1**004  for Installment Amount BDT 7,000.00 has been closed and fund has been credited to your desired Account.")), emptyMap())
+        val l = testLedger(listOf(sms("CITY BANK", 0, "Dear Customer,\nYour DPS account XXX1**909  for Installment Amount BDT 7,000.00 has been closed and fund has been credited to your desired Account.")), emptyMap())
         val t = l.txns.single()
         assertEquals(TxnKind.INCOME, t.kind); assertEquals("savings", t.categoryId); assertTrue(t.excluded); assertFalse(t.countsInTotals)
     }
 
     @Test fun accountsPerBankAndEblCard() {
         val l = testLedger(listOf(cityOut(0, "180", "16,615", ch = "ATM"), eblBuy(1, "900", "X", "107773.01"), bkashPay(2, "279.00", "Y", "16.50")), emptyMap())
-        assertEquals(setOf("CITY:main", "EBL:0966", "BKASH:main"), l.accounts.map { it.id }.toSet())
-        assertEquals("4001", l.accounts.single { it.id == "CITY:main" }.mask)
+        assertEquals(setOf("CITY:main", "EBL:4321", "BKASH:main"), l.accounts.map { it.id }.toSet())
+        assertEquals("7070", l.accounts.single { it.id == "CITY:main" }.mask)
     }
 
     @Test fun categoriesFromKeywords() {
